@@ -26,7 +26,7 @@ if [ "$STORE" = 1 ]; then
   OUT="dist/videodownloader-store-v${VERSION}.zip"
   STAGE=$(mktemp -d)
   trap 'rm -rf "$STAGE"' EXIT
-  cp -R manifest.json src icons "$STAGE/"
+  cp -R manifest.json src icons fonts brand "$STAGE/"
   python3 - "$STAGE/manifest.json" <<'EOF'
 import json, sys
 path = sys.argv[1]
@@ -42,15 +42,15 @@ with open(path, "w") as f:
     f.write("\n")
 EOF
   rm -f "$OUT"
-  (cd "$STAGE" && zip -rqX - manifest.json src icons -x "${EXCLUDES[@]}") > "$OUT"
+  (cd "$STAGE" && zip -rqX - manifest.json src icons fonts brand -x "${EXCLUDES[@]}") > "$OUT"
   echo "$OUT"
   exit 0
 fi
 
-# Only what Chrome needs at runtime: manifest, source, icons.
+# Only what Chrome needs at runtime: manifest, source, icons, fonts, brand mark.
 OUT="dist/videodownloader-v${VERSION}.zip"
 rm -f "$OUT"
-zip -rqX "$OUT" manifest.json src icons -x "${EXCLUDES[@]}"
+zip -rqX "$OUT" manifest.json src icons fonts brand -x "${EXCLUDES[@]}"
 echo "$OUT"
 
 COMPANION="dist/videodownloader-companion-v${VERSION}.zip"

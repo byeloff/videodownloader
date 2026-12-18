@@ -1,0 +1,112 @@
+/* Terms screen in the gabrielmaia.dev identity. Tokens: ../ui/brand.css */
+
+body {
+  width: 420px;
+  max-height: 580px;
+  overflow-y: auto;
+  padding: 20px 18px 16px;
+}
+
+.terms-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--gm-halo);
+}
+
+.mark {
+  display: block;
+  width: 14px;
+  height: 32px;
+}
+
+h1 {
+  font-size: 17px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+  text-transform: uppercase;
+}
+
+.sub {
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: var(--gm-cinza-claro);
+}
+
+.terms-box {
+  max-height: 300px;
+  overflow-y: auto;
+  margin: 16px 0;
+  padding: 4px 14px 14px 0;
+}
+
+.terms-box h2 {
+  margin: 16px 0 6px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.terms-box h2:first-child {
+  margin-top: 4px;
+}
+
+.terms-box p,
+.terms-box ul {
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--gm-cinza-claro);
+}
+
+.terms-box p + p,
+.terms-box p + ul {
+  margin-top: 6px;
+}
+
+.terms-box ul {
+  list-style: none;
+}
+
+.terms-box li {
+  position: relative;
+  padding-left: 14px;
+}
+
+.terms-box li + li {
+  margin-top: 6px;
+}
+
+.terms-box li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.62em;
+  width: 5px;
+  height: 1px;
+  background: var(--gm-off-white);
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.actions .btn {
+  width: 100%;
+  min-height: 38px;
+  font-size: 12px;
+}
+
+.terms-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  font: 400 11px/1.5 var(--gm-mono);
+  letter-spacing: 0.04em;
+  color: var(--gm-cinza-claro);
+}

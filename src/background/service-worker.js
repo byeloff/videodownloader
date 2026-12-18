@@ -6,7 +6,7 @@
  * Inventing Fire with AI — by Rich Crane
  */
 
-import { extFromUrl, extFromMime, filenameFromUrl, formatBytes } from '../utils/formats.js';
+import { extFromUrl, extFromMime, filenameFromUrl, formatBytes, cleanSubfolder } from '../utils/formats.js';
 import {
   parseMasterPlaylist, parseMediaPlaylistDetailed, parseAudioRenditions,
   pickAudioRendition, isMasterPlaylist, isHlsPlaylist, isAesEncrypted,
@@ -28,6 +28,7 @@ import { resolveFromPlatformApi } from '../utils/platform-resolvers.js';
 import { collectPageContext, pickPageTitle } from '../utils/page-context.js';
 import { isYouTubeUrl, isYouTubeMediaHost } from '../utils/youtube.js';
 import { checkForUpdate } from './update-check.js';
+import { previewStream } from './stream-preview.js';
 import {
   companionSettings, probeCompanion, startCompanionDownload,
   cancelCompanionDownload, listCompanionJobs,
@@ -315,9 +316,8 @@ async function startSimpleDownload(url, filename, tabId) {
   // Files keep the extension of the bytes they contain; the extension
   // never converts between container formats.
   if (filename) {
-    opts.filename = settings.downloadPath
-      ? `${settings.downloadPath}/${filename}`
-      : filename;
+    const folder = cleanSubfolder(settings.downloadPath);
+    opts.filename = folder ? `${folder}/${filename}` : filename;
   }
 
   return new Promise((resolve, reject) => {
@@ -402,7 +402,7 @@ async function getOffscreenClient() {
   await offscreenCreating;
 
   client = await findOffscreenClient();
-  if (!client) throw new Error('Offscreen document unavailable');
+  if (!client) throw new Error('Documento offscreen indisponível');
   return client;
 }
 
@@ -472,21 +472,25 @@ async function expandHls(masterUrl, authHeaders = {}, tabId = null, authOrigin =
         variants: [{ url: masterUrl, label: 'Default', bandwidth: 0, width: null, height: null }],
         encrypted: detail.encrypted,
         live: detail.isLive,
+        duration: detail.isLive ? null : detail.totalDuration || null,
       };
     }
 
     const variants = parseMasterPlaylist(body, masterUrl);
     let encrypted = false;
     let live = false;
+    let duration = null;
     if (variants.length > 0) {
       try {
         const vBody = await fetchTextWithStrategy(variants[0].url, 'manifest', ctx);
         encrypted = isAesEncrypted(vBody);
-        live = parseMediaPlaylistDetailed(vBody, variants[0].url).isLive;
+        const detail = parseMediaPlaylistDetailed(vBody, variants[0].url);
+        live = detail.isLive;
+        duration = live ? null : detail.totalDuration || null;
       } catch { /* best effort */ }
     }
 
-    return { variants, encrypted, live };
+    return { variants, encrypted, live, duration };
   } catch {
     return { variants: [], encrypted: false, live: false };
   }
@@ -505,7 +509,8 @@ async function expandDash(mpdUrl, authHeaders = {}, tabId = null, authOrigin = n
     // The audio track a combined download would use, so "Audio only"
     // offers the same (language-matched) track.
     const preferredAudioId = pickAudioRepresentation(audio, uiLanguage())?.id ?? null;
-    return { video, audio, hasDrm, periodCount: periods.length, preferredAudioId };
+    const duration = periods.reduce((sum, p) => sum + (p.duration || 0), 0) || null;
+    return { video, audio, hasDrm, periodCount: periods.length, preferredAudioId, duration };
   } catch {
     return { video: [], audio: [] };
   }
@@ -661,7 +666,7 @@ async function downloadHlsStream(opts) {
   if (isMasterPlaylist(body)) {
     master = { body, url: variantUrl };
     const [best] = parseMasterPlaylist(body, variantUrl);
-    if (!best) throw new Error('Master playlist has no variants');
+    if (!best) throw new Error('A playlist principal não tem variantes');
     mediaUrl = best.url;
     body = await fetchText(mediaUrl);
   } else if (masterUrl && masterUrl !== variantUrl) {
@@ -673,9 +678,9 @@ async function downloadHlsStream(opts) {
 
   const playlist = parseMediaPlaylistDetailed(body, mediaUrl);
   if (playlist.hasDrm) {
-    throw new Error('This stream is DRM-protected and cannot be downloaded');
+    throw new Error('Este stream tem DRM e não pode ser baixado');
   }
-  if (playlist.segments.length === 0) throw new Error('Playlist has no segments');
+  if (playlist.segments.length === 0) throw new Error('A playlist não tem segmentos');
 
   // Separate audio rendition for this variant's AUDIO group, if any.
   let audio = null;
@@ -687,7 +692,7 @@ async function downloadHlsStream(opts) {
     if (rendition && rendition.url !== mediaUrl) {
       const audioPlaylist = parseMediaPlaylistDetailed(await fetchText(rendition.url), rendition.url);
       if (audioPlaylist.hasDrm) {
-        throw new Error('This stream is DRM-protected and cannot be downloaded');
+        throw new Error('Este stream tem DRM e não pode ser baixado');
       }
       if (audioPlaylist.segments.length) audio = audioPlaylist;
     }
@@ -713,7 +718,7 @@ async function downloadHlsStream(opts) {
       try {
         return muxFragmentedMp4([trackOf(buffers, videoLayout), trackOf(buffers, audioLayout)]);
       } catch (err) {
-        throw new Error(`Could not combine video and audio: ${err.message}`);
+        throw new Error(`Não foi possível juntar vídeo e áudio: ${err.message}`);
       }
     }
     audioParts = buffers.slice(audioLayout.start, audioLayout.end).filter(Boolean);
@@ -772,14 +777,14 @@ async function downloadDashStream(opts) {
     videoRep && { rep: videoRep, kind: 'video' },
     audioRep && { rep: audioRep, kind: 'audio' },
   ].filter(Boolean);
-  if (picks.length === 0) throw new Error('No representation found');
+  if (picks.length === 0) throw new Error('Nenhuma representação encontrada');
 
   const multiPeriod = mpd.periods.length > 1;
   const tracks = picks.map(({ rep, kind }) => (multiPeriod
     ? mpd.periods.map(p => matchRepresentation(rep, p[kind])).filter(Boolean)
     : [rep]));
   if (tracks.flat().some(r => r.hasDrm)) {
-    throw new Error('This stream is DRM-protected and cannot be downloaded');
+    throw new Error('Este stream tem DRM e não pode ser baixado');
   }
 
   // One segment list for the whole job: [init?, ...media] per track.
@@ -836,7 +841,7 @@ async function downloadDashStream(opts) {
       try {
         return muxFragmentedMp4(trackData);
       } catch (err) {
-        throw new Error(`Could not combine video and audio: ${err.message}`);
+        throw new Error(`Não foi possível juntar vídeo e áudio: ${err.message}`);
       }
     },
     save: async (blob) => ({ downloadId: await saveBlob(blob, finalFilename, tabId), jobId }),
@@ -894,6 +899,77 @@ async function withReservedSource(sourceUrl, message, start) {
   }
 }
 
+/** Start one HLS/DASH download; resolves once the file has been saved. */
+function startStreamDownload(msg) {
+  const jobId = msg.jobId || `stream_${Date.now()}`;
+  const sourceUrl = msg.sourceUrl || msg.url;
+  const common = {
+    authHeaders: msg.authHeaders || {},
+    authOrigin: msg.authOrigin || null,
+    filename: msg.filename,
+    tabId: msg.tabId,
+    jobId,
+    sourceUrl,
+  };
+
+  return withReservedSource(sourceUrl, 'Este stream já está sendo baixado', (release) => {
+    // Release the reservation once the segment job exists (it then
+    // blocks duplicates itself); the promise resolves only after saving.
+    const onJobStarted = release;
+    if (msg.streamType === 'dash') {
+      return downloadDashStream({ ...common, onJobStarted, representationId: msg.representationId, mpdUrl: msg.url });
+    }
+    // Default to HLS
+    return downloadHlsStream({ ...common, onJobStarted, variantUrl: msg.url, masterUrl: msg.masterUrl || null });
+  }).then((result) => {
+    // "complete" only means assembled; tell an open popup the file is saved.
+    chrome.runtime.sendMessage({ action: 'streamProgress', jobId, state: 'saved' }).catch(() => {});
+    return result;
+  });
+}
+
+// ── Batch queue ("Download selected") ──────────────────────────────
+// Streams are assembled in memory, so a batch runs them one at a time.
+// The queue lives here, not in the popup, so it keeps going after the
+// popup closes.
+
+/** @type {object[]} pending downloadStream requests, in order */
+const streamQueue = [];
+let streamQueueRunning = false;
+
+function enqueueStreams(items) {
+  streamQueue.push(...items.filter(m => m?.jobId && m?.url));
+  if (!streamQueueRunning) runStreamQueue();
+  return { queued: items.length };
+}
+
+async function runStreamQueue() {
+  streamQueueRunning = true;
+  try {
+    while (streamQueue.length) {
+      const msg = streamQueue.shift();
+      try {
+        const result = await startStreamDownload(msg);
+        if (result?.error) throw new Error(result.error);
+      } catch (err) {
+        chrome.runtime.sendMessage({
+          action: 'streamProgress', jobId: msg.jobId, state: 'error', error: err.message,
+        }).catch(() => {});
+      }
+    }
+  } finally {
+    streamQueueRunning = false;
+  }
+}
+
+/** Remove a job that hasn't started yet; true if it was queued. */
+function dequeueStream(jobId) {
+  const i = streamQueue.findIndex(m => m.jobId === jobId);
+  if (i < 0) return false;
+  streamQueue.splice(i, 1);
+  return true;
+}
+
 async function handleMessage(msg) {
   switch (msg.action) {
     case 'getNetworkVideos': {
@@ -935,32 +1011,28 @@ async function handleMessage(msg) {
       return resolveIframe(msg.url, msg.tabId);
     }
 
+    case 'previewStream': {
+      // Identity, running time and one frame for a stream card.
+      return previewStream({
+        url: msg.url,
+        streamType: msg.streamType === 'dash' ? 'dash' : 'hls',
+        tabId: msg.tabId ?? null,
+        frameId: frameIdForUrl(msg.tabId, msg.url),
+        authHeaders: msg.authHeaders || {},
+        authOrigin: msg.authOrigin || null,
+      });
+    }
+
     case 'expandDash': {
       return expandDash(msg.url, msg.authHeaders || {}, msg.tabId || null, msg.authOrigin || null);
     }
 
     case 'downloadStream': {
-      const jobId = msg.jobId || `stream_${Date.now()}`;
-      const sourceUrl = msg.sourceUrl || msg.url;
-      const common = {
-        authHeaders: msg.authHeaders || {},
-        authOrigin: msg.authOrigin || null,
-        filename: msg.filename,
-        tabId: msg.tabId,
-        jobId,
-        sourceUrl,
-      };
+      return startStreamDownload(msg);
+    }
 
-      return withReservedSource(sourceUrl, 'This stream is already downloading', (release) => {
-        // Release the reservation once the segment job exists (it then
-        // blocks duplicates itself); the promise resolves only after saving.
-        const onJobStarted = release;
-        if (msg.streamType === 'dash') {
-          return downloadDashStream({ ...common, onJobStarted, representationId: msg.representationId, mpdUrl: msg.url });
-        }
-        // Default to HLS
-        return downloadHlsStream({ ...common, onJobStarted, variantUrl: msg.url, masterUrl: msg.masterUrl || null });
-      });
+    case 'downloadStreamQueue': {
+      return enqueueStreams(msg.items || []);
     }
 
     case 'pauseStream': {
@@ -974,12 +1046,16 @@ async function handleMessage(msg) {
     }
 
     case 'cancelStream': {
+      if (dequeueStream(msg.jobId)) return { ok: true };
       if (!cancelCompanionDownload(msg.jobId)) cancelDownload(msg.jobId);
       return { ok: true };
     }
 
     case 'getStreamJobs': {
-      return { jobs: [...listJobs().map(publicJob), ...listCompanionJobs()] };
+      const queued = streamQueue.map(m => ({
+        id: m.jobId, sourceUrl: m.sourceUrl || m.url, state: 'queued', kind: 'stream', startTime: Date.now(),
+      }));
+      return { jobs: [...listJobs().map(publicJob), ...listCompanionJobs(), ...queued] };
     }
 
     case 'getStreamJobState': {
@@ -1009,7 +1085,7 @@ async function handleMessage(msg) {
 
     case 'companionDownload': {
       const jobId = msg.jobId || `yt_${Date.now()}`;
-      return withReservedSource(msg.url, 'This video is already downloading', async () => {
+      return withReservedSource(msg.url, 'Este vídeo já está sendo baixado', async () => {
         const { downloadPath, ytCookiesFromBrowser } = await chrome.storage.sync.get({
           downloadPath: '', ytCookiesFromBrowser: false,
         });

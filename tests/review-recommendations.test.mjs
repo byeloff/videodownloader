@@ -141,7 +141,7 @@ test('running jobs are listed by source URL, duplicates refused, finished jobs r
   assert.equal(jobs[0].sourceUrl, url);
   assert.equal(typeof jobs[0].restart, 'undefined');
   const dup = await h.dispatch({ action: 'downloadStream', tabId: 7, url, sourceUrl: url, jobId: 'j2' });
-  assert.match(dup.error, /already downloading/);
+  assert.match(dup.error, /já está sendo baixado/);
   release();
   assert.equal((await done).error, undefined);
   assert.equal((await h.dispatch({ action: 'getStreamJobState', jobId: 'j1' })).job, null);
@@ -156,7 +156,7 @@ test('concurrent requests for one stream start only one download', async () => {
   h.routes.set('https://race.example/a.ts', new Uint8Array([5]));
   const first = h.dispatch({ action: 'downloadStream', tabId: 7, url, sourceUrl: url, jobId: 'r1' });
   const second = await h.dispatch({ action: 'downloadStream', tabId: 7, url, sourceUrl: url, jobId: 'r2' });
-  assert.match(second.error, /already downloading/);
+  assert.match(second.error, /já está sendo baixado/);
   await waitFor(() => releaseManifest);
   releaseManifest();
   assert.equal((await first).error, undefined);
@@ -291,7 +291,7 @@ test('YouTube embeds do not resolve to manifests; companion downloads relay prog
 
   // Off by default.
   const off = await h.dispatch({ action: 'companionDownload', url: 'https://youtu.be/jNQXAC9IVRw', quality: '720' });
-  assert.match(off.error, /Settings/);
+  assert.match(off.error, /configurações/);
 
   h.syncValues.companionEnabled = true;
   h.syncValues.downloadPath = 'Videos';
@@ -311,7 +311,7 @@ test('YouTube embeds do not resolve to manifests; companion downloads relay prog
   assert.equal(status.available, true);
   assert.equal(status.ytdlp, '2026.10.26');
 
-  assert.match((await h.dispatch({ action: 'companionDownload', url: 'https://vimeo.com/1', quality: 'best' })).error, /does not support/);
+  assert.match((await h.dispatch({ action: 'companionDownload', url: 'https://vimeo.com/1', quality: 'best' })).error, /não suporta/);
 
   const result = await h.dispatch({ action: 'companionDownload', url: 'https://youtu.be/jNQXAC9IVRw', quality: '720', jobId: 'yt1' });
   assert.equal(result.file, '/Users/x/Downloads/Videos/clip.mp4');

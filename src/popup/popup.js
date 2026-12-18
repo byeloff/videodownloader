@@ -6,9 +6,9 @@
  * Inventing Fire with AI — by Rich Crane
  */
 
-import { formatBytes, qualityLabel, extFromUrl, extFromMime, filenameFromUrl } from '../utils/formats.js';
+import { formatBytes, qualityLabel, extFromUrl, extFromMime, filenameFromUrl, formatDuration, cleanSubfolder } from '../utils/formats.js';
 import { collectPageContext, pickPageTitle, mergeSlides, mergeManifests, safeFilename, isGenericName } from '../utils/page-context.js';
-import { isYouTubeUrl, youTubeWatchUrl } from '../utils/youtube.js';
+import { isYouTubeUrl, youTubeVideoId, youTubeWatchUrl } from '../utils/youtube.js';
 
 // ── DOM refs ────────────────────────────────────────────────────────
 
@@ -21,6 +21,35 @@ const btnSettings = document.getElementById('btn-settings');
 const btnRescan = document.getElementById('btn-rescan');
 const slidesSection = document.getElementById('slides-section');
 const slidesListEl = document.getElementById('slides-list');
+const batchBar = document.getElementById('batch-bar');
+const selectAllEl = document.getElementById('select-all');
+const btnBatch = document.getElementById('btn-download-selected');
+const folderPathEl = document.getElementById('folder-path');
+const btnFolder = document.getElementById('btn-folder');
+const folderForm = document.getElementById('folder-form');
+const folderInput = document.getElementById('folder-input');
+
+/**
+ * Cards that can go into "Download all / selected", by itemId.
+ * kind: 'direct' | 'stream' | 'iframe' (an embed that is resolved first).
+ * @type {Map<string, { kind: string, video?: object, iframe?: object, streamType?: string, li: HTMLElement, tabId: number }>}
+ */
+const selectable = new Map();
+
+/** Direct files without a poster get a frame preview; capped per popup. */
+let previewBudget = 8;
+
+/** "1,2\u00a0MB": pt-BR decimals, value and unit kept on one line. */
+function bytesLabel(n) {
+  return formatBytes(n).replace('.', ',').replace(' ', '\u00a0');
+}
+
+/** Bumped on every scan, so late stream previews don't touch new cards. */
+let scanGeneration = 0;
+/** The scan's video cards in display order (see assignNames). */
+let listedVideos = [];
+/** Counts behind the status line ("3 videos, 1 slide deck found"). */
+let found = { videos: 0, iframes: 0, slides: 0, duplicates: 0 };
 
 /** Title and slide decks for the active tab (see page-context.js). */
 let pageContext = { title: '', slides: [], manifests: [] };
@@ -67,6 +96,15 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   btnSettings.addEventListener('click', () => chrome.runtime.openOptionsPage());
   btnRescan.addEventListener('click', loadVideos);
+  initFolder();
+  selectAllEl?.addEventListener('change', () => {
+    for (const { li } of selectable.values()) {
+      const box = li.querySelector('.select-item');
+      if (box && !box.disabled) box.checked = selectAllEl.checked;
+    }
+    updateBatchBar();
+  });
+  btnBatch?.addEventListener('click', onDownloadSelected);
 });
 
 // Listen for progress updates from the service worker.
@@ -84,9 +122,9 @@ async function showUpdateBanner() {
   try {
     const status = await chrome.runtime.sendMessage({ action: 'getUpdateStatus' });
     if (!status?.available) return;
-    banner.textContent = `Update available: v${status.latest} (you have v${status.current}) \u2014 get it`;
+    banner.textContent = `Nova versão: v${status.latest} (você tem v${status.current}) \u2014 baixar`;
     banner.href = status.url;
-    banner.title = 'Opens the GitHub release page';
+    banner.title = 'Abre a página da versão no GitHub';
     banner.classList.remove('hidden');
   } catch { /* worker unavailable: no banner */ }
 }
@@ -94,18 +132,21 @@ async function showUpdateBanner() {
 // ── Load & merge videos ─────────────────────────────────────────────
 
 async function loadVideos() {
-  statusEl.textContent = 'Scanning page\u2026';
+  const generation = ++scanGeneration;
+  statusEl.textContent = 'Procurando vídeos\u2026';
   listEl.innerHTML = '';
   iframeListEl.innerHTML = '';
   iframeSection.classList.add('hidden');
   cardUrls.clear();
+  selectable.clear();
+  batchBar?.classList.add('hidden');
   slidesListEl.innerHTML = '';
   slidesSection.classList.add('hidden');
   emptyEl.classList.add('hidden');
 
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!tab?.id) {
-    showEmpty('Cannot access this page.');
+    showEmpty('Não dá para ler esta página.');
     return;
   }
 
@@ -118,6 +159,7 @@ async function loadVideos() {
 
   const contentVideos = contentResult.status === 'fulfilled' ? contentResult.value?.videos || [] : [];
   const contentIframes = contentResult.status === 'fulfilled' ? contentResult.value?.iframes || [] : [];
+  const players = contentResult.status === 'fulfilled' ? contentResult.value?.players || [] : [];
   let networkVideos = networkResult.status === 'fulfilled' ? networkResult.value?.videos || [] : [];
 
   // Re-register manifests the page already loaded but the worker no longer
@@ -160,6 +202,8 @@ async function loadVideos() {
   // Main streams first, so the session title goes to the real video.
   directVideos.sort((a, b) => Number(isStreamVideo(b)) - Number(isStreamVideo(a)));
   assignNames(directVideos);
+  listedVideos = directVideos;
+  attachPlayerInfo(directVideos, players);
 
   const totalCount = directVideos.length + iframes.length;
   const slideCount = pageContext.slides.length;
@@ -169,12 +213,8 @@ async function loadVideos() {
     return;
   }
 
-  // Status
-  const parts = [];
-  if (directVideos.length > 0) parts.push(`${directVideos.length} video${directVideos.length > 1 ? 's' : ''}`);
-  if (iframes.length > 0) parts.push(`${iframes.length} embedded stream${iframes.length > 1 ? 's' : ''}`);
-  if (slideCount > 0) parts.push(`${slideCount} slide deck${slideCount > 1 ? 's' : ''}`);
-  statusEl.textContent = parts.join(', ') + ' found';
+  found = { videos: directVideos.length, iframes: iframes.length, slides: slideCount, duplicates: 0 };
+  renderStatus();
 
   if (slideCount > 0) {
     slidesSection.classList.remove('hidden');
@@ -190,7 +230,41 @@ async function loadVideos() {
     iframes.forEach((iframe, idx) => renderIframeItem(iframe, idx, tab.id));
   }
 
+  updateBatchBar();
   await attachActiveJobs();
+  previewStreams(directVideos, tab.id, generation);
+}
+
+function renderStatus() {
+  const parts = [];
+  const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
+  if (found.videos > 0) parts.push(plural(found.videos, 'vídeo', 'vídeos'));
+  if (found.iframes > 0) parts.push(plural(found.iframes, 'player incorporado', 'players incorporados'));
+  if (found.slides > 0) parts.push(plural(found.slides, 'arquivo de slides', 'arquivos de slides'));
+  const total = found.videos + found.iframes + found.slides;
+  let text = parts.join(', ') + (total > 1 ? ' encontrados' : ' encontrado');
+  if (found.duplicates) text += ` \u00b7 ${plural(found.duplicates, 'duplicado oculto', 'duplicados ocultos')}`;
+  statusEl.textContent = text;
+}
+
+/**
+ * Thumbnail and running time for each card. A file's own <video> gives them
+ * directly. An HLS/DASH stream plays from a blob: URL, so there is no URL to
+ * match on: it borrows the player's only when its frame has a single
+ * player — with several (a chat, a feed) that guess would give every card
+ * the same picture. previewStreams() then shows the stream's own frame.
+ */
+function attachPlayerInfo(videos, players) {
+  for (const video of videos) {
+    let player = players.find(p => p.src && p.src === video.url);
+    if (!player && isStreamVideo(video)) {
+      const frameId = video.frameId ?? 0;
+      const candidates = players.filter(p => (p.frameId ?? 0) === frameId && (!p.src || p.src.startsWith('blob:')));
+      if (candidates.length === 1) player = candidates[0];
+    }
+    video._thumb = video.poster || player?.poster || player?.frame || null;
+    video._duration = video.duration || player?.duration || null;
+  }
 }
 
 /**
@@ -204,14 +278,22 @@ async function attachActiveJobs() {
     jobs = (await chrome.runtime.sendMessage({ action: 'getStreamJobs' }))?.jobs || [];
   } catch { return; }
   for (const job of jobs) {
-    if (job.state !== 'running' && job.state !== 'paused') continue;
+    if (job.state !== 'running' && job.state !== 'paused' && job.state !== 'queued') continue;
     const itemId = cardUrls.get(job.sourceUrl);
     if (!itemId || streamProgressElements.has(job.id)) continue;
     const btn = document.querySelector(`[data-item-id="${itemId}"]`);
     if (!btn) continue;
+    lockSelection(itemId);
+    if (job.state === 'queued') {
+      btn.disabled = true;
+      btn.textContent = 'Na fila';
+      trackStream(job.id, itemId, btn, { pausable: false, queued: true });
+      setProgressText(itemId, 'Aguardando na fila\u2026');
+      continue;
+    }
     const companion = job.kind === 'companion';
     btn.disabled = true;
-    btn.textContent = job.state === 'paused' ? 'Paused' : companion ? 'Downloading\u2026' : 'Assembling\u2026';
+    btn.textContent = job.state === 'paused' ? 'Pausado' : companion ? 'Baixando\u2026' : 'Montando\u2026';
     trackStream(job.id, itemId, btn, { pausable: !companion, paused: job.state === 'paused' });
     const elapsed = Math.max(0.001, (Date.now() - job.startTime) / 1000);
     updateStreamProgress({ ...job, jobId: job.id, speed: job.totalBytes ? job.totalBytes / elapsed : 0 });
@@ -239,6 +321,7 @@ function assignNames(videos) {
     if (!base) base = video.titleCaptured ? urlName.replace(/\.\w{2,5}$/, '') || 'video' : pageContext.title || 'video';
     const count = (seen.get(base) || 0) + 1;
     seen.set(base, count);
+    video._base = base;
     video._name = count > 1 ? `${base} (${count})` : base;
   }
 }
@@ -261,6 +344,7 @@ async function getVideosFromAllFrames(tabId) {
   return {
     videos: results.flatMap(r => r?.videos || []),
     iframes: results.flatMap(r => r?.iframes || []),
+    players: results.flatMap((r, i) => (r?.players || []).map(p => ({ ...p, frameId: frames[i].frameId }))),
   };
 }
 
@@ -277,7 +361,7 @@ async function loadPageContext(tabId) {
 }
 
 function showEmpty(msg) {
-  statusEl.textContent = msg || 'No videos detected';
+  statusEl.textContent = msg || 'Nenhum vídeo encontrado';
   emptyEl.classList.remove('hidden');
 }
 
@@ -290,33 +374,31 @@ function renderVideoItem(video, idx, tabId) {
   const isPending = video.type === 'pending';
   const ext = isPending ? '' : (extFromUrl(video.url) || extFromMime(video.mime) || 'mp4');
   const quality = qualityLabel(video.width, video.height);
-  const size = video.size ? formatBytes(video.size) : '';
+  const size = video.size ? bytesLabel(video.size) : '';
   const isHls = video.streamType === 'hls' || (!video.streamType && ext === 'm3u8');
   const isDash = video.streamType === 'dash' || (!video.streamType && ext === 'mpd');
   const isStream = isHls || isDash;
-  const title = isPending ? (video.title || 'Video (not yet playing)') : video._name;
+  const title = isPending ? (video.title || 'Vídeo (ainda não tocou)') : video._name;
   const itemId = `vid-${idx}`;
 
   if (isStream) li.classList.add('stream-item');
 
-  // Thumbnail: poster, else an icon for the file type that will be saved
-  let thumbHtml;
-  if (video.poster) {
-    thumbHtml = `<img class="video-thumb" src="${escapeAttr(video.poster)}" alt="">`;
-  } else if (!isPending) {
-    const saved = isDash ? 'MP4' : isHls ? 'TS' : ext.toUpperCase();
-    thumbHtml = `<div class="video-thumb-placeholder">${fileIcon(saved)}</div>`;
+  // Thumbnail: poster or a captured frame, else an icon for the file type
+  // that will be saved. The running time sits on its corner.
+  const thumb = video._thumb || video.poster;
+  let fallback;
+  if (!isPending) {
+    fallback = fileIcon(isDash ? 'MP4' : isHls ? 'TS' : ext.toUpperCase());
   } else {
-    thumbHtml = `<div class="video-thumb-placeholder">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-    </div>`;
+    fallback = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>`;
   }
+  const thumbHtml = thumbWrapHtml(thumb, fallback, video._duration || video.duration);
 
   // Meta badges
   let metaHtml = '';
   if (isPending) {
-    metaHtml = '<span class="badge badge-stream">PENDING</span>';
+    metaHtml = '<span class="badge badge-stream">Aguardando play</span>';
   } else {
     metaHtml = `<span class="badge">${escapeHtml(ext.toUpperCase())}</span>`;
     if (isStream) metaHtml += '<span class="badge badge-stream">STREAM</span>';
@@ -324,8 +406,10 @@ function renderVideoItem(video, idx, tabId) {
   if (quality) metaHtml += `<span>${escapeHtml(quality)}</span>`;
   if (size) metaHtml += `<span>${escapeHtml(size)}</span>`;
 
+  li.id = `card-${itemId}`;
   li.innerHTML = `
     <div class="video-info">
+      ${isPending ? '' : selectBoxHtml(title)}
       ${thumbHtml}
       <div class="video-details">
         <div class="video-title" title="${escapeAttr(title)}">${escapeHtml(truncate(title, 50))}</div>
@@ -334,20 +418,20 @@ function renderVideoItem(video, idx, tabId) {
     </div>
     <div class="video-actions" id="actions-${itemId}">
       ${isPending ? `
-        <span class="progress-text">Play the video, then rescan</span>
+        <span class="progress-text">Dê play no vídeo e procure de novo</span>
       ` : `
-        ${isStream ? `<select class="quality-select" id="quality-${itemId}"><option>Loading&hellip;</option></select>` : ''}
-        <button type="button" class="btn btn-primary btn-download" data-item-id="${itemId}">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-               stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        ${isStream ? `<select class="quality-select" id="quality-${itemId}"><option value="">Carregando&hellip;</option></select>` : ''}
+        <button type="button" class="btn btn-download" data-item-id="${itemId}">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="square" aria-hidden="true">
+            <path d="M3 15v6h18v-6"/>
             <polyline points="7 10 12 15 17 10"/>
             <line x1="12" y1="15" x2="12" y2="3"/>
           </svg>
-          Download
+          Baixar
         </button>
         <button type="button" class="btn btn-sm btn-secondary btn-copy"
-                title="Copy the video's direct link (paste it into VLC or another player)">Copy link</button>
+                title="Copia o link direto do vídeo (cole no VLC ou em outro player)">Copiar link</button>
       `}
     </div>
     <div class="progress-wrap" id="progress-${itemId}">
@@ -364,16 +448,20 @@ function renderVideoItem(video, idx, tabId) {
   // Pending videos have no download action
   if (isPending) return;
   cardUrls.set(video.url, itemId);
+  registerSelectable(itemId, li, {
+    kind: isStream ? 'stream' : 'direct', video, tabId, streamType: isDash ? 'dash' : 'hls',
+  });
+  if (!isStream && (!thumb || !video._duration)) previewDirectFile(video, itemId, !thumb);
 
   const copyBtn = li.querySelector('.btn-copy');
   copyBtn?.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(video.url);
-      copyBtn.textContent = 'Copied';
+      copyBtn.textContent = 'Copiado';
     } catch {
-      copyBtn.textContent = 'Copy failed';
+      copyBtn.textContent = 'Não copiou';
     }
-    setTimeout(() => { copyBtn.textContent = 'Copy link'; }, 1500);
+    setTimeout(() => { copyBtn.textContent = 'Copiar link'; }, 1500);
   });
 
   // Expand stream qualities
@@ -400,24 +488,24 @@ function renderIframeItem(iframe, idx, tabId) {
   li.className = 'video-item stream-item';
   const itemId = `iframe-${idx}`;
 
-  const title = iframe.title || iframe.platform || 'Embedded Video';
+  const title = iframe.title || iframe.platform || 'Vídeo incorporado';
 
+  li.id = `card-${itemId}`;
   li.innerHTML = `
     <div class="video-info">
-      <div class="video-thumb-placeholder">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      ${selectBoxHtml(title)}
+      ${thumbWrapHtml(null, `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/>
           <line x1="8" y1="21" x2="16" y2="21"/>
           <line x1="12" y1="17" x2="12" y2="21"/>
-        </svg>
-      </div>
+        </svg>`, null)}
       <div class="video-details">
         <div class="video-title" title="${escapeAttr(title)}">${escapeHtml(truncate(title, 50))}</div>
         <div class="video-meta">
           <span class="badge badge-iframe">IFRAME</span>
           <span class="badge badge-stream">STREAM</span>
           <span>${escapeHtml(iframe.platform || '')}</span>
-          ${iframe.confidence === 'high' ? '' : '<span>(possible)</span>'}
+          ${iframe.confidence === 'high' ? '' : '<span>(provável)</span>'}
         </div>
       </div>
     </div>
@@ -428,7 +516,7 @@ function renderIframeItem(iframe, idx, tabId) {
           <circle cx="11" cy="11" r="8"/>
           <line x1="21" y1="21" x2="16.65" y2="16.65"/>
         </svg>
-        Resolve Stream
+        Encontrar stream
       </button>
     </div>
     <div class="progress-wrap" id="progress-${itemId}">
@@ -445,6 +533,7 @@ function renderIframeItem(iframe, idx, tabId) {
   // Resolve button
   const btn = li.querySelector('.btn-resolve');
   btn.addEventListener('click', () => onResolveIframe(iframe, itemId, tabId, li));
+  registerSelectable(itemId, li, { kind: 'iframe', iframe, tabId });
 }
 
 // ── Iframe resolution ───────────────────────────────────────────────
@@ -453,7 +542,7 @@ async function onResolveIframe(iframe, itemId, tabId, li) {
   const actionsEl = document.getElementById(`actions-${itemId}`);
   const btn = actionsEl.querySelector('.btn-resolve');
   btn.disabled = true;
-  btn.textContent = 'Resolving\u2026';
+  btn.textContent = 'Procurando\u2026';
 
   try {
     const result = await chrome.runtime.sendMessage({
@@ -465,9 +554,10 @@ async function onResolveIframe(iframe, itemId, tabId, li) {
     if (result.error) throw new Error(result.error);
 
     if (result.manifests.length === 0) {
-      btn.textContent = 'No streams found';
+      btn.textContent = 'Nenhum stream';
       btn.disabled = true;
-      return;
+      lockSelection(itemId);
+      return null;
     }
 
     // Success — replace resolve button with quality selector + download
@@ -478,15 +568,15 @@ async function onResolveIframe(iframe, itemId, tabId, li) {
     const isHls = !isDash;
 
     actionsEl.innerHTML = `
-      <select class="quality-select" id="quality-${itemId}"><option>Loading&hellip;</option></select>
-      <button type="button" class="btn btn-primary btn-download" data-item-id="${itemId}">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-             stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+      <select class="quality-select" id="quality-${itemId}"><option value="">Carregando&hellip;</option></select>
+      <button type="button" class="btn btn-download" data-item-id="${itemId}">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="square" aria-hidden="true">
+          <path d="M3 15v6h18v-6"/>
           <polyline points="7 10 12 15 17 10"/>
           <line x1="12" y1="15" x2="12" y2="3"/>
         </svg>
-        Download
+        Baixar
       </button>
     `;
 
@@ -502,20 +592,25 @@ async function onResolveIframe(iframe, itemId, tabId, li) {
     if (isHls) await expandHlsQualities(videoProxy, itemId, tabId);
     if (isDash) await expandDashQualities(videoProxy, itemId, tabId);
 
-    // Bind download button
+    // Bind download button. The proxy carries the auth headers the
+    // quality expansion refreshed.
+    const stream = { ...videoProxy, title: iframe.title, _name: iframe.title };
     const dlBtn = actionsEl.querySelector('.btn-download');
     dlBtn.addEventListener('click', () => {
-      onStreamDownload(
-        { url: manifestUrl, title: iframe.title, _authHeaders: result.authHeaders, _authOrigin: iframe._authOrigin },
-        itemId, tabId, iframe._streamType,
-      );
+      onStreamDownload(stream, itemId, tabId, iframe._streamType);
     });
+    if (selectable.has(itemId)) {
+      Object.assign(selectable.get(itemId), { kind: 'stream', video: stream, streamType: iframe._streamType });
+    }
+    return stream;
 
   } catch (err) {
-    btn.textContent = 'Failed';
+    btn.textContent = 'Falhou';
     btn.disabled = true;
+    lockSelection(itemId);
     const text = document.getElementById(`ptext-${itemId}`);
     if (text) text.textContent = err.message;
+    return null;
   }
 }
 
@@ -535,6 +630,7 @@ async function expandHlsQualities(video, itemId, tabId) {
     });
 
     const variants = result?.variants || [];
+    if (result?.duration) setDuration(itemId, result.duration);
 
     // Store auth headers returned by the service worker (built from cookies)
     // so the download handler can forward them to downloadStream
@@ -549,7 +645,7 @@ async function expandHlsQualities(video, itemId, tabId) {
     }
     if (result?.live && metaEl && !metaEl.querySelector('.badge-live')) {
       metaEl.insertAdjacentHTML('beforeend',
-        '<span class="badge badge-live" title="Live stream: only the segments listed right now are saved">LIVE</span>');
+        '<span class="badge badge-live" title="Ao vivo: só os segmentos listados agora são salvos">Ao vivo</span>');
     }
 
     if (variants.length <= 1) {
@@ -562,12 +658,12 @@ async function expandHlsQualities(video, itemId, tabId) {
       const opt = document.createElement('option');
       opt.value = v.url;
       opt.textContent = v.label + (v.height ? ` (${v.width}x${v.height})` : '') +
-        (v.bandwidth ? ` - ${(v.bandwidth / 1000000).toFixed(1)} Mbps` : '');
+        (v.bandwidth ? ` - ${(v.bandwidth / 1000000).toFixed(1).replace('.', ',')} Mbps` : '');
       select.appendChild(opt);
     }
     selectPreferred(select, variants, v => v.url, await preferredHeight());
   } catch {
-    select.innerHTML = '<option>Quality unavailable</option>';
+    select.innerHTML = '<option value="">Qualidade indisponível</option>';
   }
 }
 
@@ -592,6 +688,7 @@ async function expandDashQualities(video, itemId, tabId) {
     }
 
     const reps = result?.video || [];
+    if (result?.duration) setDuration(itemId, result.duration);
     // Separate audio track → offer an audio-only download (.m4a, no re-encoding)
     const audioList = result?.audio || [];
     const audio = reps.length > 0
@@ -615,12 +712,12 @@ async function expandDashQualities(video, itemId, tabId) {
       opt.value = audio.id;
       opt.dataset.url = video.url;
       opt.dataset.audioOnly = '1';
-      opt.textContent = 'Audio only (.m4a)' + (audio.lang ? ` \u2014 ${audio.lang}` : '');
+      opt.textContent = 'Só áudio (.m4a)' + (audio.lang ? ` \u2014 ${audio.lang}` : '');
       select.appendChild(opt);
     }
     selectPreferred(select, reps, r => r.id, await preferredHeight());
   } catch {
-    select.innerHTML = '<option>Quality unavailable</option>';
+    select.innerHTML = '<option value="">Qualidade indisponível</option>';
   }
 }
 
@@ -641,7 +738,8 @@ async function onDirectDownload(video, itemId, tabId) {
   if (!btn || btn.disabled) return;
 
   btn.disabled = true;
-  btn.textContent = 'Starting\u2026';
+  btn.textContent = 'Iniciando\u2026';
+  lockSelection(itemId);
 
   const progressWrap = document.getElementById(`progress-${itemId}`);
   progressWrap.classList.add('active');
@@ -671,17 +769,15 @@ async function onDirectDownload(video, itemId, tabId) {
     });
   } catch (err) {
     btn.disabled = false;
-    btn.textContent = 'Retry';
+    btn.textContent = 'Tentar de novo';
     showProgressError(itemId, err.message);
   }
 }
 
 // ── Stream download handler (HLS/DASH with segments) ────────────────
 
-async function onStreamDownload(video, itemId, tabId, streamType) {
-  const btn = document.querySelector(`[data-item-id="${itemId}"]`);
-  if (!btn || btn.disabled) return;
-
+/** The downloadStream request for a card, using its quality selection. */
+function buildStreamRequest(video, itemId, tabId, streamType) {
   const select = document.getElementById(`quality-${itemId}`);
   let downloadUrl = video.url;
   let representationId = null;
@@ -694,9 +790,6 @@ async function onStreamDownload(video, itemId, tabId, streamType) {
     }
   }
 
-  btn.disabled = true;
-  btn.textContent = 'Assembling\u2026';
-
   const jobId = `stream_${Date.now()}_${itemId}`;
   const audioOnly = select?.selectedOptions?.[0]?.dataset.audioOnly === '1';
   const ext = audioOnly ? 'm4a' : streamType === 'dash' ? 'mp4' : 'ts';
@@ -705,36 +798,61 @@ async function onStreamDownload(video, itemId, tabId, streamType) {
   const titled = safeFilename(video._name);
   const filename = titled ? `${titled}.${ext}` : `video_${Date.now()}.${ext}`;
 
+  return {
+    action: 'downloadStream',
+    url: streamType === 'dash' ? video.url : downloadUrl,
+    masterUrl: streamType === 'hls' ? video.url : null,
+    sourceUrl: video.url,
+    streamType,
+    representationId,
+    authHeaders: video._authHeaders || {},
+    authOrigin: video._authOrigin || null,
+    filename,
+    tabId,
+    jobId,
+  };
+}
+
+async function onStreamDownload(video, itemId, tabId, streamType) {
+  const btn = document.querySelector(`[data-item-id="${itemId}"]`);
+  if (!btn || btn.disabled) return;
+
+  const request = buildStreamRequest(video, itemId, tabId, streamType);
+  btn.disabled = true;
+  btn.textContent = 'Assembling\u2026';
+  lockSelection(itemId);
+
   downloadSlides(tabId);
-  trackStream(jobId, itemId, btn, { pausable: true });
+  trackStream(request.jobId, itemId, btn, { pausable: true });
 
   try {
-    const result = await chrome.runtime.sendMessage({
-      action: 'downloadStream',
-      url: streamType === 'dash' ? video.url : downloadUrl,
-      masterUrl: streamType === 'hls' ? video.url : null,
-      sourceUrl: video.url,
-      streamType,
-      representationId,
-      authHeaders: video._authHeaders || {},
-      authOrigin: video._authOrigin || null,
-      filename,
-      tabId,
-      jobId,
-    });
+    const result = await chrome.runtime.sendMessage(request);
 
     if (result.error) {
       throw new Error(result.error);
     }
   } catch (err) {
     btn.disabled = false;
-    btn.textContent = 'Retry';
+    btn.textContent = 'Tentar de novo';
     showProgressError(itemId, err.message);
   }
 }
 
+/** Put a stream card in the batch queue; returns its request, or null. */
+function queueStreamDownload(video, itemId, tabId, streamType) {
+  const btn = document.querySelector(`[data-item-id="${itemId}"]`);
+  if (!btn || btn.disabled) return null;
+  const request = buildStreamRequest(video, itemId, tabId, streamType);
+  btn.disabled = true;
+  btn.textContent = 'Na fila';
+  lockSelection(itemId);
+  trackStream(request.jobId, itemId, btn, { pausable: false, queued: true });
+  setProgressText(itemId, 'Aguardando na fila\u2026');
+  return request;
+}
+
 /** Register a job's progress elements and add its Pause/Cancel controls. */
-function trackStream(jobId, itemId, btn, { pausable = true, paused = false } = {}) {
+function trackStream(jobId, itemId, btn, { pausable = true, paused = false, queued = false } = {}) {
   const progressWrap = document.getElementById(`progress-${itemId}`);
   progressWrap?.classList.add('active');
   const ctrlEl = document.getElementById(`pctrl-${itemId}`);
@@ -746,11 +864,12 @@ function trackStream(jobId, itemId, btn, { pausable = true, paused = false } = {
     wrap: progressWrap,
     itemId,
     jobId,
+    queued,
   });
 
   ctrlEl.innerHTML = `
-    ${pausable ? `<button type="button" class="btn btn-sm btn-secondary btn-pause" data-job-id="${jobId}">${paused ? 'Resume' : 'Pause'}</button>` : ''}
-    <button type="button" class="btn btn-sm btn-secondary btn-cancel" data-job-id="${jobId}">Cancel</button>
+    ${pausable ? `<button type="button" class="btn btn-sm btn-secondary btn-pause" data-job-id="${jobId}">${paused ? 'Retomar' : 'Pausar'}</button>` : ''}
+    <button type="button" class="btn btn-sm btn-secondary btn-cancel" data-job-id="${jobId}">Cancelar</button>
   `;
   ctrlEl.querySelector('.btn-pause')?.addEventListener('click', () => onPauseStream(jobId));
   ctrlEl.querySelector('.btn-cancel').addEventListener('click', () => onCancelStream(jobId));
@@ -767,28 +886,39 @@ function getCompanionStatus() {
 }
 
 const YOUTUBE_QUALITIES = [
-  ['best', 'Best available'], ['1080', '1080p'], ['720', '720p'], ['480', '480p'], ['audio', 'Audio only (.m4a)'],
+  ['best', 'Melhor disponível'], ['1080', '1080p'], ['720', '720p'], ['480', '480p'], ['audio', 'Só áudio (.m4a)'],
 ];
+
+/**
+ * YouTube's own cover image for the video (i.ytimg.com, sent without a
+ * referrer), with the running time when the watch page reported it.
+ */
+function youTubeThumbHtml(id, seconds) {
+  const play = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+       stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>`;
+  const time = formatDuration(seconds);
+  const inner = id
+    ? `<img class="video-thumb" src="https://i.ytimg.com/vi/${id}/mqdefault.jpg" alt="" referrerpolicy="no-referrer">`
+    : `<div class="video-thumb-placeholder">${play}</div>`;
+  return `<div class="thumb-wrap">${inner}<span class="thumb-duration${time ? '' : ' hidden'}">${escapeHtml(time)}</span></div>`;
+}
 
 function renderYouTubeItem(iframe, idx) {
   const url = youTubeWatchUrl(iframe.url) || iframe.url;
   const itemId = `yt-${idx}`;
-  const title = iframe.title || 'Video';
+  const title = iframe.title || 'Vídeo';
   const li = document.createElement('li');
   li.className = 'video-item stream-item';
   li.innerHTML = `
     <div class="video-info">
-      <div class="video-thumb-placeholder">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-             stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-      </div>
+      ${youTubeThumbHtml(youTubeVideoId(url), iframe.duration)}
       <div class="video-details">
         <div class="video-title" title="${escapeAttr(title)}">${escapeHtml(truncate(title, 50))}</div>
-        <div class="video-meta"><span class="badge badge-youtube">ENHANCED</span><span>via Enhanced Downloader</span></div>
+        <div class="video-meta"><span class="badge badge-youtube">ENHANCED</span><span>pelo Enhanced Downloader</span></div>
       </div>
     </div>
     <div class="video-actions" id="actions-${itemId}">
-      <span class="progress-text">Checking Enhanced Downloader\u2026</span>
+      <span class="progress-text">Verificando o Enhanced Downloader\u2026</span>
     </div>
     <div class="progress-wrap" id="progress-${itemId}">
       <div class="progress-bar"><div class="progress-bar-fill" id="fill-${itemId}"></div></div>
@@ -806,12 +936,12 @@ function renderYouTubeItem(iframe, idx) {
     if (!actionsEl) return;
     if (!status?.available) {
       const why = !status?.supported
-        ? 'Not available in this build'
+        ? 'Indisponível nesta versão'
         : !status.enabled || !status.permitted
-          ? 'Needs Enhanced Downloader'
-          : `Enhanced Downloader: ${status.error || 'unavailable'}`;
+          ? 'Precisa do Enhanced Downloader'
+          : `Enhanced Downloader: ${status.error || 'indisponível'}`;
       actionsEl.innerHTML = `<span class="progress-text">${escapeHtml(why)}</span>` +
-        (status?.supported ? '<button type="button" class="btn btn-sm btn-secondary btn-setup">Set up</button>' : '');
+        (status?.supported ? '<button type="button" class="btn btn-sm btn-secondary btn-setup">Configurar</button>' : '');
       actionsEl.querySelector('.btn-setup')?.addEventListener('click', () => chrome.runtime.openOptionsPage());
       return;
     }
@@ -821,7 +951,7 @@ function renderYouTubeItem(iframe, idx) {
         ${YOUTUBE_QUALITIES.map(([value, label]) =>
           `<option value="${value}"${value === preferred ? ' selected' : ''}>${label}</option>`).join('')}
       </select>
-      <button type="button" class="btn btn-primary btn-download" data-item-id="${itemId}">Download</button>
+      <button type="button" class="btn btn-download" data-item-id="${itemId}">Baixar</button>
     `;
     actionsEl.querySelector('.btn-download').addEventListener('click', () => onCompanionDownload(url, itemId));
     await attachActiveJobs();
@@ -846,7 +976,7 @@ async function onCompanionDownload(url, itemId) {
       streamProgressElements.delete(jobId);
     }
     btn.disabled = false;
-    btn.textContent = 'Retry';
+    btn.textContent = 'Tentar de novo';
     showProgressError(itemId, err.message);
   }
 }
@@ -871,10 +1001,10 @@ async function downloadSlide(slide, tabId) {
       tabId,
     });
     if (result?.error) throw new Error(result.error);
-    markSlideDownloaded(slide.url, 'Downloaded');
+    markSlideDownloaded(slide.url, 'Baixado');
   } catch (err) {
     downloadedSlides.delete(slide.url);
-    markSlideDownloaded(slide.url, 'Retry', err.message);
+    markSlideDownloaded(slide.url, 'Tentar de novo', err.message);
   }
 }
 
@@ -887,7 +1017,7 @@ function markSlideDownloaded(url, label, error) {
   const btn = slidesListEl.querySelector(`[data-slide-url="${CSS.escape(url)}"]`);
   if (!btn) return;
   btn.textContent = label;
-  btn.disabled = label === 'Downloaded';
+  btn.disabled = label === 'Baixado';
   btn.title = error || '';
 }
 
@@ -904,7 +1034,7 @@ function renderSlideItem(slide, idx, tabId) {
       </div>
     </div>
     <div class="video-actions">
-      <button type="button" class="btn btn-primary btn-download" data-slide-url="${escapeAttr(slide.url)}">Download</button>
+      <button type="button" class="btn btn-download" data-slide-url="${escapeAttr(slide.url)}">Baixar</button>
     </div>
   `;
   slidesListEl.appendChild(li);
@@ -919,13 +1049,13 @@ async function onPauseStream(jobId) {
 
   const pauseBtn = els.ctrl.querySelector('.btn-pause');
 
-  if (pauseBtn.textContent === 'Pause') {
+  if (pauseBtn.textContent === 'Pausar') {
     await chrome.runtime.sendMessage({ action: 'pauseStream', jobId });
-    pauseBtn.textContent = 'Resume';
-    els.btn.textContent = 'Paused';
+    pauseBtn.textContent = 'Retomar';
+    els.btn.textContent = 'Pausado';
   } else {
     await chrome.runtime.sendMessage({ action: 'resumeStream', jobId });
-    pauseBtn.textContent = 'Pause';
+    pauseBtn.textContent = 'Pausar';
     els.btn.textContent = 'Assembling\u2026';
   }
 }
@@ -935,9 +1065,9 @@ async function onCancelStream(jobId) {
   const els = streamProgressElements.get(jobId);
   if (!els) return;
   els.fill.style.width = '0%';
-  els.text.textContent = 'Cancelled';
+  els.text.textContent = 'Cancelado';
   els.btn.disabled = false;
-  els.btn.textContent = 'Retry';
+  els.btn.textContent = 'Tentar de novo';
   els.ctrl.innerHTML = '';
   streamProgressElements.delete(jobId);
 }
@@ -951,17 +1081,17 @@ function updateProgress(msg) {
   if (msg.bytesReceived != null && msg.totalBytes > 0) {
     const pct = Math.round((msg.bytesReceived / msg.totalBytes) * 100);
     els.fill.style.width = `${pct}%`;
-    els.text.textContent = `${formatBytes(msg.bytesReceived)} / ${formatBytes(msg.totalBytes)} (${pct}%)`;
+    els.text.textContent = `${bytesLabel(msg.bytesReceived)} / ${bytesLabel(msg.totalBytes)} (${pct}%)`;
   } else if (msg.bytesReceived != null) {
-    els.text.textContent = `${formatBytes(msg.bytesReceived)} downloaded`;
+    els.text.textContent = `${bytesLabel(msg.bytesReceived)} baixados`;
     els.fill.style.width = '50%';
   }
 
   if (msg.state === 'complete') {
     els.fill.style.width = '100%';
     els.fill.classList.add('complete');
-    els.text.textContent = 'Download complete';
-    els.btn.textContent = 'Done';
+    els.text.textContent = 'Download concluído';
+    els.btn.textContent = 'Concluído';
     els.btn.disabled = true;
     progressElements.delete(msg.downloadId);
   }
@@ -969,8 +1099,8 @@ function updateProgress(msg) {
   if (msg.state === 'interrupted' || msg.error) {
     els.fill.classList.add('error');
     els.fill.style.width = '100%';
-    els.text.textContent = `Failed: ${msg.error || 'interrupted'}`;
-    els.btn.textContent = 'Retry';
+    els.text.textContent = `Falhou: ${msg.error || 'interrompido'}`;
+    els.btn.textContent = 'Tentar de novo';
     els.btn.disabled = false;
     progressElements.delete(msg.downloadId);
   }
@@ -979,8 +1109,20 @@ function updateProgress(msg) {
 // ── Progress updates (stream segment downloads) ─────────────────────
 
 function updateStreamProgress(msg) {
-  const els = streamProgressElements.get(msg.jobId);
+  let els = streamProgressElements.get(msg.jobId);
   if (!els) return;
+  if (msg.state === 'saved') {
+    els.btn.textContent = 'Concluído';
+    streamProgressElements.delete(msg.jobId);
+    return;
+  }
+  if (els.assembled && msg.state !== 'error') return; // only "saved" or a save error from here on
+  if (els.queued && msg.state !== 'error') {
+    // Its turn in the batch queue came: it can be paused from now on.
+    trackStream(msg.jobId, els.itemId, els.btn, { pausable: true });
+    els = streamProgressElements.get(msg.jobId);
+    els.btn.textContent = 'Assembling\u2026';
+  }
   if (msg.kind === 'companion') {
     updateCompanionProgress(els, msg);
     return;
@@ -992,30 +1134,31 @@ function updateStreamProgress(msg) {
 
   els.fill.style.width = `${pct}%`;
 
-  const speed = msg.speed > 0 ? formatBytes(msg.speed) + '/s' : '';
+  const speed = msg.speed > 0 ? bytesLabel(msg.speed) + '/s' : '';
   const remaining = msg.speed > 0 && msg.totalSegments > msg.completedSegments
     ? estimateRemaining(msg)
     : '';
 
-  els.text.textContent = `Segment ${msg.completedSegments}/${msg.totalSegments} (${pct}%)` +
-    (speed ? ` \u2014 ${speed}` : '') +
-    (remaining ? ` \u2014 ${remaining} left` : '');
+  els.text.textContent = `Segmento ${msg.completedSegments}/${msg.totalSegments} \u00b7 ${pct}%` +
+    (speed ? ` \u00b7 ${speed}` : '') +
+    (remaining ? ` \u00b7 faltam ${remaining}` : '');
 
   if (msg.state === 'complete') {
     els.fill.style.width = '100%';
     els.fill.classList.add('complete');
-    els.text.textContent = `Complete \u2014 ${formatBytes(msg.totalBytes)}` +
-      (msg.skippedSegments ? ` (${msg.skippedSegments} unavailable segment${msg.skippedSegments === 1 ? '' : 's'} skipped)` : '');
-    els.btn.textContent = 'Saving\u2026';
+    els.text.textContent = `Completo \u00b7 ${bytesLabel(msg.totalBytes)}` +
+      (msg.skippedSegments ? ` (${msg.skippedSegments} ${msg.skippedSegments === 1 ? 'segmento indisponível pulado' : 'segmentos indisponíveis pulados'})` : '');
+    els.btn.textContent = 'Salvando\u2026';
     els.ctrl.innerHTML = '';
-    streamProgressElements.delete(msg.jobId);
+    // Kept until the worker reports "saved" (or a save error).
+    els.assembled = true;
   }
 
   if (msg.state === 'error') {
     els.fill.classList.add('error');
     els.fill.style.width = '100%';
-    els.text.textContent = `Error: ${msg.error || 'unknown'}`;
-    els.btn.textContent = 'Retry';
+    els.text.textContent = `Erro: ${msg.error || 'desconhecido'}`;
+    els.btn.textContent = 'Tentar de novo';
     els.btn.disabled = false;
     els.ctrl.innerHTML = '';
     streamProgressElements.delete(msg.jobId);
@@ -1027,22 +1170,22 @@ function updateCompanionProgress(els, msg) {
   const pct = Math.max(0, Math.min(100, Math.round(msg.percent || 0)));
   els.fill.style.width = `${pct}%`;
   els.text.textContent = `${pct}%` +
-    (msg.speedText ? ` \u2014 ${msg.speedText}` : '') +
-    (msg.etaText ? ` \u2014 ${msg.etaText} left` : '');
+    (msg.speedText ? ` \u00b7 ${msg.speedText}` : '') +
+    (msg.etaText ? ` \u00b7 faltam ${msg.etaText}` : '');
 
   if (msg.state === 'complete') {
     els.fill.classList.add('complete');
-    els.text.textContent = (msg.file ? `Saved to ${msg.file}` : 'Download complete') +
+    els.text.textContent = (msg.file ? `Salvo em ${msg.file}` : 'Download concluído') +
       (msg.note ? ` (${msg.note})` : '');
     els.text.title = msg.file || '';
-    els.btn.textContent = 'Done';
+    els.btn.textContent = 'Concluído';
     els.ctrl.innerHTML = '';
     streamProgressElements.delete(msg.jobId);
   } else if (msg.state === 'error' || msg.state === 'cancelled') {
     if (msg.state === 'error') els.fill.classList.add('error');
     els.fill.style.width = msg.state === 'error' ? '100%' : '0%';
-    els.text.textContent = msg.state === 'error' ? `Error: ${msg.error || 'unknown'}` : 'Cancelled';
-    els.btn.textContent = 'Retry';
+    els.text.textContent = msg.state === 'error' ? `Erro: ${msg.error || 'desconhecido'}` : 'Cancelado';
+    els.btn.textContent = 'Tentar de novo';
     els.btn.disabled = false;
     els.ctrl.innerHTML = '';
     streamProgressElements.delete(msg.jobId);
@@ -1064,27 +1207,372 @@ function showProgressError(itemId, message) {
   const text = document.getElementById(`ptext-${itemId}`);
   const fill = document.getElementById(`fill-${itemId}`);
   const progressWrap = document.getElementById(`progress-${itemId}`);
-  if (text) text.textContent = `Error: ${message}`;
+  if (text) text.textContent = `Erro: ${message}`;
   if (fill) { fill.classList.add('error'); fill.style.width = '100%'; }
   if (progressWrap) progressWrap.classList.add('active');
 }
 
-const FILE_ICON_COLORS = {
-  PDF: '#e5484d', PPT: '#e8590c', PPTX: '#e8590c', ODP: '#e8590c', KEY: '#1c7ed6',
-  MP4: '#7c5cff', TS: '#7c5cff', WEBM: '#7c5cff', MKV: '#7c5cff', OGV: '#7c5cff',
-};
-
-/** Document icon with a colored type label ("PDF", "MP4", …). */
+/** Document outline with its type label ("PDF", "MP4", …), in the identity's neutrals. */
 function fileIcon(label) {
   const text = escapeHtml(label.slice(0, 4));
-  const color = FILE_ICON_COLORS[label] || '#868e96';
-  return `<svg class="file-icon" width="30" height="36" viewBox="0 0 30 36" role="img" aria-label="${text} file">
-    <path d="M5 1h14l8 8v24a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2z" fill="#f1f3f5"/>
-    <path d="M19 1v6a2 2 0 0 0 2 2h6z" fill="#ced4da"/>
-    <rect x="0" y="18" width="25" height="11" rx="2" fill="${color}"/>
-    <text x="12.5" y="26.3" text-anchor="middle" font-size="7.5" font-weight="700"
-          font-family="system-ui, -apple-system, sans-serif" fill="#fff">${text}</text>
+  return `<svg class="file-icon" width="30" height="36" viewBox="0 0 30 36" role="img" aria-label="arquivo ${text}">
+    <path d="M3.5 1.5h15l8 8v25h-23z" fill="none" stroke="#777777"/>
+    <path d="M18.5 1.5v8h8" fill="none" stroke="#777777"/>
+    <rect x="0" y="19" width="22" height="10" fill="#f2f0e8"/>
+    <text x="11" y="26.6" text-anchor="middle" font-size="7" font-weight="500" letter-spacing=".3"
+          font-family="'IBM Plex Mono', ui-monospace, monospace" fill="#000">${text}</text>
   </svg>`;
+}
+
+// ── Thumbnails & running time ───────────────────────────────────────
+
+function thumbWrapHtml(src, fallbackHtml, seconds) {
+  const inner = src
+    ? `<img class="video-thumb" src="${escapeAttr(src)}" alt="">`
+    : `<div class="video-thumb-placeholder">${fallbackHtml}</div>`;
+  const time = formatDuration(seconds);
+  return `<div class="thumb-wrap">${inner}<span class="thumb-duration${time ? '' : ' hidden'}">${escapeHtml(time)}</span></div>`;
+}
+
+function setDuration(itemId, seconds) {
+  const label = document.getElementById(`card-${itemId}`)?.querySelector('.thumb-duration');
+  const time = formatDuration(seconds);
+  if (!label || !time) return;
+  label.textContent = time;
+  label.classList.remove('hidden');
+}
+
+/**
+ * Direct files found only on the network have no poster or length. Load
+ * their metadata in a muted <video> and, when there's no thumbnail, show the
+ * frame at ~10% (capped at 20s) in place of the file icon.
+ */
+function previewDirectFile(video, itemId, wantFrame) {
+  if (previewBudget <= 0 || !/^(mp4|webm|ogv|mov|m4v)$/.test(extFromUrl(video.url) || extFromMime(video.mime) || '')) return;
+  previewBudget--;
+  const el = document.createElement('video');
+  el.muted = true;
+  el.preload = 'metadata';
+  el.className = 'video-thumb';
+  const stop = () => { el.removeAttribute('src'); el.load(); };
+  el.addEventListener('loadedmetadata', () => {
+    if (Number.isFinite(el.duration)) setDuration(itemId, el.duration);
+    if (!wantFrame) { stop(); return; }
+    el.currentTime = Math.min((el.duration || 10) * 0.1, 20);
+  }, { once: true });
+  el.addEventListener('seeked', () => {
+    document.getElementById(`card-${itemId}`)?.querySelector('.video-thumb-placeholder')?.replaceWith(el);
+  }, { once: true });
+  el.addEventListener('error', stop, { once: true });
+  el.src = video.url;
+}
+
+// ── Stream previews (own frame, running time, duplicates) ──────────
+
+/**
+ * Ask the worker for each stream's identity, length and one frame. Cards
+ * of the same video (a site can request it under many signed URLs) collapse
+ * into the first one, so it can't be downloaded twice by mistake.
+ */
+function previewStreams(videos, tabId, generation) {
+  const owners = new Map(); // stream identity → { itemId, idx }
+  videos.forEach((video, idx) => {
+    if (!isStreamVideo(video) || video.type === 'pending') return;
+    const itemId = `vid-${idx}`;
+    chrome.runtime.sendMessage({
+      action: 'previewStream',
+      url: video.url,
+      streamType: video.streamType || (extFromUrl(video.url) === 'mpd' ? 'dash' : 'hls'),
+      tabId,
+      authHeaders: video._authHeaders || {},
+      authOrigin: video._authOrigin || null,
+    }).then(async (preview) => {
+      if (generation !== scanGeneration || !preview) return;
+      if (preview.key) {
+        const owner = owners.get(preview.key);
+        if (owner) {
+          // Keep the earlier card, unless only this one is busy downloading.
+          let [keep, drop] = owner.idx < idx ? [owner, { itemId, idx }] : [{ itemId, idx }, owner];
+          if (isBusy(drop.itemId) && !isBusy(keep.itemId)) [keep, drop] = [drop, keep];
+          if (!isBusy(drop.itemId)) {
+            owners.set(preview.key, keep);
+            removeDuplicateCard(drop.itemId);
+            if (drop.itemId === itemId) return;
+          }
+        } else {
+          owners.set(preview.key, { itemId, idx });
+        }
+      }
+      if (preview.duration) setDuration(itemId, preview.duration);
+      if (preview.frame && !video.poster) {
+        const src = await frameToDataUrl(preview.frame);
+        if (src && generation === scanGeneration) setThumbnail(itemId, src);
+      }
+    }).catch(() => { /* no preview: keep the file icon */ });
+  });
+}
+
+/** Downloading, queued or finished: its card must stay. */
+function isBusy(itemId) {
+  return !!document.querySelector(`[data-item-id="${itemId}"]`)?.disabled;
+}
+
+function removeDuplicateCard(itemId) {
+  const li = document.getElementById(`card-${itemId}`);
+  if (!li) return;
+  li.remove();
+  selectable.delete(itemId);
+  for (const [url, id] of cardUrls) if (id === itemId) cardUrls.delete(url);
+  found.videos--;
+  found.duplicates++;
+  renderStatus();
+  updateBatchBar();
+  renumberNames();
+}
+
+/**
+ * Number same-named cards again once duplicates are gone, so the files
+ * come out as "Chat", "Chat (2)" instead of "Chat", "Chat (4)". A card
+ * already downloading keeps its name, and the others don't reuse it.
+ */
+function renumberNames() {
+  const shown = listedVideos
+    .map((video, idx) => ({ video, li: document.getElementById(`card-vid-${idx}`), itemId: `vid-${idx}` }))
+    .filter(({ li }) => li);
+  const taken = new Set(shown.filter(({ itemId }) => isBusy(itemId)).map(({ video }) => video._name));
+  const counts = new Map();
+  for (const { video, li, itemId } of shown) {
+    if (isBusy(itemId) || video.type === 'pending') continue;
+    let name;
+    do {
+      const count = (counts.get(video._base) || 0) + 1;
+      counts.set(video._base, count);
+      name = count > 1 ? `${video._base} (${count})` : video._base;
+    } while (taken.has(name));
+    if (name === video._name) continue;
+    video._name = name;
+    const titleEl = li.querySelector('.video-title');
+    if (titleEl) {
+      titleEl.textContent = truncate(name, 50);
+      titleEl.title = name;
+    }
+  }
+}
+
+function setThumbnail(itemId, src) {
+  const wrap = document.getElementById(`card-${itemId}`)?.querySelector('.thumb-wrap');
+  if (!wrap) return;
+  const img = document.createElement('img');
+  img.className = 'video-thumb';
+  img.alt = '';
+  img.src = src;
+  wrap.querySelector('.video-thumb, .video-thumb-placeholder')?.replaceWith(img);
+}
+
+/** JPEG data URL of a frame the worker sent; null when it can't decode. */
+async function frameToDataUrl(frame) {
+  const bytes = base64ToBytes(frame.data);
+  if (frame.type === 'h264') return decodeKeyframe(frame.codec, bytes);
+  if (frame.type === 'mp4') return firstFrameOfMp4(bytes);
+  return null;
+}
+
+/** One H.264 keyframe (Annex B) → image, with WebCodecs. */
+async function decodeKeyframe(codec, bytes) {
+  if (typeof VideoDecoder === 'undefined') return null;
+  try {
+    if (!(await VideoDecoder.isConfigSupported({ codec })).supported) return null;
+  } catch { return null; }
+  let image = null;
+  const decoder = new VideoDecoder({
+    output: (videoFrame) => {
+      if (!image) image = drawThumb(videoFrame, videoFrame.displayWidth, videoFrame.displayHeight);
+      videoFrame.close();
+    },
+    error: () => {},
+  });
+  try {
+    // No description: the decoder reads SPS/PPS from the Annex B stream.
+    decoder.configure({ codec, optimizeForLatency: true });
+    decoder.decode(new EncodedVideoChunk({ type: 'key', timestamp: 0, data: bytes }));
+    await decoder.flush();
+  } catch { /* undecodable: keep the icon */ }
+  if (decoder.state !== 'closed') decoder.close();
+  return image;
+}
+
+/** Init + one fMP4 segment → image of its first frame. */
+function firstFrameOfMp4(bytes) {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'video/mp4' }));
+    const el = document.createElement('video');
+    el.muted = true;
+    el.preload = 'auto';
+    const done = (result) => {
+      clearTimeout(timer);
+      el.removeAttribute('src');
+      el.load();
+      URL.revokeObjectURL(url);
+      resolve(result);
+    };
+    const timer = setTimeout(() => done(null), 8000);
+    el.addEventListener('loadeddata', () => done(drawThumb(el, el.videoWidth, el.videoHeight)), { once: true });
+    el.addEventListener('error', () => done(null), { once: true });
+    el.src = url;
+  });
+}
+
+function drawThumb(source, width, height) {
+  if (!width || !height) return null;
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = 192;
+    canvas.height = Math.max(1, Math.round(192 * height / width));
+    canvas.getContext('2d').drawImage(source, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg', 0.75);
+  } catch {
+    return null;
+  }
+}
+
+function base64ToBytes(b64) {
+  if (typeof Uint8Array.fromBase64 === 'function') return Uint8Array.fromBase64(b64);
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+
+// ── Selection & batch download ──────────────────────────────────────
+
+function selectBoxHtml(title) {
+  return `<input type="checkbox" class="select-item" aria-label="Selecionar ${escapeAttr(title)}">`;
+}
+
+function registerSelectable(itemId, li, entry) {
+  selectable.set(itemId, { ...entry, li });
+  li.querySelector('.select-item')?.addEventListener('change', updateBatchBar);
+}
+
+/** A card that is downloading or done leaves the selection. */
+function lockSelection(itemId) {
+  const box = selectable.get(itemId)?.li.querySelector('.select-item');
+  if (!box) return;
+  box.checked = false;
+  box.disabled = true;
+  updateBatchBar();
+}
+
+function selectionState() {
+  const open = [];
+  const checked = [];
+  for (const [itemId, entry] of selectable) {
+    const box = entry.li.querySelector('.select-item');
+    if (!box || box.disabled) continue;
+    open.push(itemId);
+    if (box.checked) checked.push(itemId);
+  }
+  return { open, checked };
+}
+
+function updateBatchBar() {
+  if (!batchBar) return;
+  const { open, checked } = selectionState();
+  if (selectable.size < 2) {
+    batchBar.classList.add('hidden');
+    document.body?.classList.remove('can-batch');
+    return;
+  }
+  batchBar.classList.remove('hidden');
+  document.body?.classList.add('can-batch');
+  selectAllEl.checked = open.length > 0 && checked.length === open.length;
+  selectAllEl.indeterminate = checked.length > 0 && checked.length < open.length;
+  selectAllEl.disabled = open.length === 0;
+  btnBatch.disabled = open.length === 0;
+  btnBatch.textContent = checked.length ? `Baixar selecionados (${checked.length})` : `Baixar todos (${open.length})`;
+}
+
+/**
+ * Download the checked cards — or every card when none is checked. Files
+ * start at once; embeds are resolved first; streams go to the worker's
+ * queue, which assembles one at a time and survives closing the popup.
+ */
+async function onDownloadSelected() {
+  const { open, checked } = selectionState();
+  const ids = checked.length ? checked : open;
+  if (!ids.length) return;
+  btnBatch.disabled = true;
+  btnBatch.textContent = 'Iniciando\u2026';
+
+  const entries = ids.map(id => [id, selectable.get(id)]);
+
+  // Embeds first need their manifest; resolve them side by side.
+  await Promise.all(entries
+    .filter(([, e]) => e.kind === 'iframe')
+    .map(([id, e]) => onResolveIframe(e.iframe, id, e.tabId, e.li)));
+
+  const queue = [];
+  for (const [id, e] of entries) {
+    if (e.kind === 'direct') {
+      onDirectDownload(e.video, id, e.tabId);
+    } else if (e.kind === 'stream') {
+      const request = queueStreamDownload(e.video, id, e.tabId, e.streamType);
+      if (request) queue.push(request);
+    }
+  }
+  if (queue.length) {
+    downloadSlides(queue[0].tabId);
+    try {
+      await chrome.runtime.sendMessage({ action: 'downloadStreamQueue', items: queue });
+    } catch (err) {
+      for (const r of queue) updateStreamProgress({ jobId: r.jobId, state: 'error', error: err.message });
+    }
+  }
+  updateBatchBar();
+}
+
+function setProgressText(itemId, text) {
+  document.getElementById(`progress-${itemId}`)?.classList.add('active');
+  const el = document.getElementById(`ptext-${itemId}`);
+  if (el) el.textContent = text;
+}
+
+// ── Download folder ─────────────────────────────────────────────────
+// chrome.downloads can only save inside Chrome's download folder, so the
+// choice is a subfolder of it (shared with Settings → Download subfolder).
+
+async function initFolder() {
+  if (!folderPathEl) return;
+  let current = '';
+  try {
+    current = cleanSubfolder((await chrome.storage.sync.get({ downloadPath: '' })).downloadPath);
+  } catch { /* storage unavailable */ }
+  showFolder(current);
+
+  btnFolder.addEventListener('click', () => {
+    folderForm.classList.remove('hidden');
+    folderInput.value = current;
+    folderInput.focus();
+    folderInput.select();
+  });
+  folderForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    current = cleanSubfolder(folderInput.value);
+    await chrome.storage.sync.set({ downloadPath: current });
+    showFolder(current);
+    folderForm.classList.add('hidden');
+  });
+  folderInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      folderForm.classList.add('hidden');
+    }
+  });
+}
+
+function showFolder(subfolder) {
+  folderPathEl.textContent = subfolder ? `Downloads/${subfolder}` : 'Downloads';
+  folderPathEl.title = 'Dentro da pasta de downloads definida em chrome://settings/downloads';
 }
 
 function escapeHtml(str) {

@@ -293,7 +293,7 @@ async function downloadOneSegment(index, spec, buffers, keyFetcher, segmentFetch
     return;
   }
 
-  throw lastError || new Error(`Segment ${index} failed after ${MAX_RETRIES} retries`);
+  throw lastError || new Error(`O segmento ${index} falhou após ${MAX_RETRIES} tentativas`);
 }
 
 /**

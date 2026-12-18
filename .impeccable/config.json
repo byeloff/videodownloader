@@ -65,6 +65,24 @@
         ],
         "createdAt": "2026-11-01T13:11:01.622Z",
         "reason": "Agent: .step has 28px vertical padding; .step:first-child removes both top padding and top border; .steps-row overrides first-child with 28px top padding. Cascade makes the flagged flush bordered row nonexistent."
+      },
+      {
+        "rule": "design-system-font",
+        "value": "inter tight",
+        "createdAt": "2026-12-17T23:53:01.681Z",
+        "reason": "user asked for the Gabriel Maia identity on the extension UI; Inter Tight is the kit's display/interface face (gabrielmaia-identidade/_fontes)"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "ibm plex mono",
+        "createdAt": "2026-12-17T23:53:01.698Z",
+        "reason": "user asked for the Gabriel Maia identity on the extension UI; IBM Plex Mono is the kit's metadata face (gabrielmaia-identidade/_fontes)"
+      },
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "createdAt": "2026-12-18T00:01:27.323Z",
+        "reason": "matches 'Inter Tight', the Gabriel Maia identity kit's pinned interface face (gabrielmaia-identidade/_fontes); the user asked for that identity"
       }
     ]
   }

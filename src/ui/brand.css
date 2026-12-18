@@ -1,0 +1,307 @@
+/*
+ * gabrielmaia.dev identity for the extension's pages: tokens, faces,
+ * grain, and the shared controls (buttons, checkboxes, fields, focus).
+ * Source: the Gabriel Maia identity kit (cores/tokens.css, _fontes/).
+ */
+
+@font-face {
+  font-family: "Inter Tight";
+  src: url("../../fonts/InterTight.ttf") format("truetype");
+  font-weight: 100 900;
+  font-display: block;
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("../../fonts/IBMPlexMono-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-display: block;
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("../../fonts/IBMPlexMono-Medium.ttf") format("truetype");
+  font-weight: 500;
+  font-display: block;
+}
+
+:root {
+  color-scheme: dark;
+
+  --gm-preto: #000000;
+  --gm-grafite: #121212;
+  --gm-halo: #3a3a38;
+  --gm-cinza: #777777;
+  --gm-off-white: #f2f0e8;
+  --gm-sangue: #b11d16;
+
+  /* Text grey. The kit's #777 is 4.7:1 on flat #000 but ~4.3:1 on the
+     grained ground (~#0d0d0d), so small text uses this lighter grey;
+     #777 stays for rules, icons and borders. */
+  --gm-cinza-claro: #a3a29c;
+
+  --gm-display: "Inter Tight", "Helvetica Neue", Arial, sans-serif;
+  --gm-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+
+  --gm-ease: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* The kit's grain: fine monochrome noise over the black ground. */
+  --gm-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .95 0 0 0 0 .94 0 0 0 0 .91 .11 0 0 0 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  background: var(--gm-preto);
+}
+
+body {
+  font-family: var(--gm-display);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--gm-off-white);
+  background: var(--gm-preto) var(--gm-grain) repeat fixed;
+  -webkit-font-smoothing: antialiased;
+  font-kerning: normal;
+}
+
+::selection {
+  background: var(--gm-off-white);
+  color: var(--gm-preto);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--gm-halo) transparent;
+}
+
+:focus-visible {
+  outline: 1px solid var(--gm-off-white);
+  outline-offset: 2px;
+}
+
+a {
+  color: var(--gm-off-white);
+  text-decoration-color: var(--gm-cinza);
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+
+a:hover {
+  text-decoration-color: var(--gm-off-white);
+}
+
+code {
+  font-family: var(--gm-mono);
+  font-size: 0.92em;
+  padding: 1px 4px;
+  background: var(--gm-grafite);
+  border: 1px solid var(--gm-halo);
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* ── Buttons ──────────────────────────────────────────────────────── */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 0 14px;
+  border: 1px solid var(--gm-off-white);
+  border-radius: 0;
+  background: transparent;
+  color: var(--gm-off-white);
+  font: 500 11.5px/1 var(--gm-display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 160ms var(--gm-ease), color 160ms var(--gm-ease),
+    border-color 160ms var(--gm-ease), opacity 160ms var(--gm-ease);
+}
+
+.btn svg {
+  flex-shrink: 0;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--gm-off-white);
+  color: var(--gm-preto);
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.btn:disabled {
+  border-color: var(--gm-halo);
+  color: var(--gm-cinza);
+  cursor: default;
+}
+
+/* The one solid control on a page. */
+.btn-primary {
+  background: var(--gm-off-white);
+  color: var(--gm-preto);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: transparent;
+  color: var(--gm-off-white);
+}
+
+.btn-primary:disabled {
+  background: transparent;
+}
+
+/* Quiet actions: hairline box, grey label. */
+.btn-secondary {
+  border-color: var(--gm-halo);
+  color: var(--gm-cinza-claro);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  border-color: var(--gm-off-white);
+  background: transparent;
+  color: var(--gm-off-white);
+}
+
+.btn-sm {
+  min-height: 26px;
+  padding: 0 10px;
+  font-size: 11px;
+}
+
+.btn-link {
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gm-off-white);
+  font: 500 11px/1.4 var(--gm-display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-decoration: underline;
+  text-decoration-color: var(--gm-halo);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.btn-link:hover {
+  text-decoration-color: var(--gm-off-white);
+}
+
+/* ── Checkbox ─────────────────────────────────────────────────────── */
+
+input[type="checkbox"] {
+  appearance: none;
+  display: inline-grid;
+  place-content: center;
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  margin: 0;
+  border: 1px solid var(--gm-cinza);
+  border-radius: 0;
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 120ms var(--gm-ease), border-color 120ms var(--gm-ease);
+}
+
+input[type="checkbox"]::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  background: var(--gm-preto);
+  clip-path: polygon(14% 44%, 0 62%, 40% 100%, 100% 20%, 84% 4%, 38% 66%);
+  transform: scale(0);
+  transition: transform 120ms var(--gm-ease);
+}
+
+input[type="checkbox"]:hover:not(:disabled) {
+  border-color: var(--gm-off-white);
+}
+
+input[type="checkbox"]:checked,
+input[type="checkbox"]:indeterminate {
+  border-color: var(--gm-off-white);
+  background: var(--gm-off-white);
+}
+
+input[type="checkbox"]:checked::before {
+  transform: scale(1);
+}
+
+input[type="checkbox"]:indeterminate::before {
+  height: 2px;
+  clip-path: none;
+  transform: scale(1);
+}
+
+input[type="checkbox"]:disabled {
+  border-color: var(--gm-halo);
+  cursor: default;
+}
+
+/* ── Fields ───────────────────────────────────────────────────────── */
+
+input[type="text"],
+select {
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--gm-halo);
+  border-radius: 0;
+  background-color: var(--gm-preto);
+  color: var(--gm-off-white);
+  font: 400 12px/1.2 var(--gm-mono);
+  outline: none;
+  transition: border-color 160ms var(--gm-ease);
+}
+
+input[type="text"]::placeholder {
+  color: var(--gm-cinza-claro);
+}
+
+input[type="text"]:hover,
+select:hover {
+  border-color: var(--gm-cinza);
+}
+
+input[type="text"]:focus,
+select:focus {
+  border-color: var(--gm-off-white);
+}
+
+select {
+  appearance: none;
+  padding-right: 28px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23f2f0e8' stroke-width='1.2'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  cursor: pointer;
+}
+
+select option {
+  background: var(--gm-grafite);
+  color: var(--gm-off-white);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}

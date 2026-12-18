@@ -280,6 +280,16 @@
       if (key.startsWith('https://www.youtube.com/watch?v=') && key !== url) foundIframes.delete(key);
     }
     if (!url) return;
+    // Running time of the main player, unless an ad is playing in it.
+    const player = document.querySelector('#movie_player');
+    const media = player?.querySelector('video');
+    // The player's own "12:34" label covers a video that hasn't loaded yet.
+    const label = player?.querySelector('.ytp-time-duration')?.textContent || '';
+    const fromLabel = /^\d+(?::\d{2}){1,2}$/.test(label)
+      ? label.split(':').reduce((t, part) => t * 60 + Number(part), 0) : 0;
+    const duration = !player || player.classList.contains('ad-showing') ? null
+      : Number.isFinite(media?.duration) && media.duration > 0 ? media.duration
+        : fromLabel || null;
     foundIframes.set(url, {
       url,
       type: 'iframe-embed',
@@ -289,6 +299,7 @@
       title: document.title.replace(/^\(\d+\+?\)\s*/, '').replace(/\s*-\s*YouTube$/, '') || 'Video',
       width: null,
       height: null,
+      duration,
     });
   }
 
@@ -514,8 +525,21 @@
 
   function addSource(rawUrl, videoEl, mime) {
     const url = absoluteUrl(rawUrl);
-    if (!url || found.has(url)) return;
+    if (!url) return;
     if (url.startsWith('blob:')) return; // can't download cross-origin blobs
+    if (found.has(url)) {
+      // The first scan often runs before metadata loads: fill in what's new.
+      const known = found.get(url);
+      if (videoEl) {
+        known.duration ||= finiteDuration(videoEl);
+        known.poster ||= posterOf(videoEl);
+        if (videoEl.videoHeight) {
+          known.width = videoEl.videoWidth;
+          known.height = videoEl.videoHeight;
+        }
+      }
+      return;
+    }
 
     const info = {
       url,
@@ -523,12 +547,64 @@
       mime: mime || guessMime(url),
       width: videoEl?.videoWidth || videoEl?.width || null,
       height: videoEl?.videoHeight || videoEl?.height || null,
-      duration: videoEl?.duration || null,
-      poster: videoEl?.poster || null,
+      duration: videoEl ? finiteDuration(videoEl) : null,
+      poster: videoEl ? posterOf(videoEl) : null,
       title: videoEl?.title || document.title || '',
     };
 
     found.set(url, info);
+  }
+
+  /** Seconds, or null while unknown (NaN) or live (Infinity). */
+  function finiteDuration(el) {
+    const d = el?.duration;
+    return Number.isFinite(d) && d > 0 ? d : null;
+  }
+
+  function posterOf(el) {
+    return typeof el?.poster === 'string' && el.poster ? absoluteUrl(el.poster) : null;
+  }
+
+  /**
+   * One small JPEG of the frame on screen, for the popup thumbnail. Works for
+   * MSE/blob players; a cross-origin file without CORS taints the canvas and
+   * gives null.
+   */
+  function grabFrame(el) {
+    if (el.readyState < 2 || !el.videoWidth || !el.videoHeight) return null;
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = 192;
+      canvas.height = Math.max(1, Math.round(192 * el.videoHeight / el.videoWidth));
+      canvas.getContext('2d').drawImage(el, 0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL('image/jpeg', 0.72);
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Every <video> in this frame, with what the popup needs to show a
+   * thumbnail and running time — including MSE/blob players, whose streams
+   * the worker sees only as manifests on the network.
+   */
+  function describePlayers() {
+    const players = [];
+    for (const el of [...document.querySelectorAll('video')].slice(0, 20)) {
+      if (el.readyState < 1 && !el.poster) continue;
+      const rect = el.getBoundingClientRect();
+      players.push({
+        src: el.currentSrc || el.src || '',
+        poster: posterOf(el),
+        frame: grabFrame(el),
+        duration: finiteDuration(el),
+        width: el.videoWidth || null,
+        height: el.videoHeight || null,
+        playing: !el.paused && !el.ended,
+        area: Math.round(rect.width * rect.height),
+      });
+    }
+    return players;
   }
 
   function absoluteUrl(raw) {
@@ -591,6 +667,7 @@
       sendResponse({
         videos: Array.from(found.values()),
         iframes: Array.from(foundIframes.values()),
+        players: describePlayers(),
       });
     }
 

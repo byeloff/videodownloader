@@ -1,102 +1,86 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Video Downloader</title>
+  <link rel="stylesheet" href="../ui/brand.css">
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
   <header>
     <div class="header-row">
       <h1>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-             stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <polygon points="23 7 16 12 23 17 23 7"/>
-          <rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>
-        </svg>
+        <img class="mark" src="../../brand/gm-mark.svg" alt="" width="10" height="23">
         Video Downloader
       </h1>
-      <button type="button" id="btn-settings" title="Settings" aria-label="Settings">
+      <button type="button" id="btn-settings" class="icon-btn" title="Configurações" aria-label="Configurações">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-             stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="3"/>
-          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83
-                   2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0
-                   0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9
-                   19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1
-                   1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68
-                   15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1
-                   0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0
-                   0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65
-                   1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1
-                   1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0
-                   1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65
-                   1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2
-                   2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+             stroke-width="1.5" stroke-linecap="square" aria-hidden="true">
+          <line x1="4" y1="7" x2="20" y2="7"/>
+          <line x1="4" y1="17" x2="20" y2="17"/>
+          <rect x="7" y="4.5" width="4" height="5" fill="#000"/>
+          <rect x="13" y="14.5" width="4" height="5" fill="#000"/>
         </svg>
       </button>
     </div>
     <a id="update-banner" class="update-banner hidden" href="#" target="_blank" rel="noopener"></a>
-    <p id="status" class="status">Scanning page&hellip;</p>
+    <p id="status" class="status" role="status">Procurando vídeos&hellip;</p>
+    <div class="folder-row">
+      <span class="folder-label">Salvar em</span>
+      <span id="folder-path" class="folder-path">Downloads</span>
+      <button type="button" id="btn-folder" class="btn-link">Alterar</button>
+    </div>
+    <form id="folder-form" class="folder-form hidden">
+      <span class="folder-prefix">Downloads/</span>
+      <input id="folder-input" type="text" placeholder="ex.: Cursos/Python" spellcheck="false" autocomplete="off"
+             aria-label="Subpasta dentro de Downloads">
+      <button type="submit" class="btn btn-sm">Salvar</button>
+    </form>
   </header>
 
   <main>
+    <!-- Download all / selected -->
+    <div id="batch-bar" class="batch-bar hidden">
+      <label class="batch-all">
+        <input type="checkbox" id="select-all">
+        Selecionar todos
+      </label>
+      <button type="button" id="btn-download-selected" class="btn btn-primary">Baixar todos</button>
+    </div>
+
     <!-- Direct video sources -->
     <ul id="video-list" class="video-list"></ul>
 
     <!-- Slide decks linked from the page (downloaded alongside the video) -->
     <div id="slides-section" class="section hidden">
-      <h2 class="section-title">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-             stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-          <polyline points="14 2 14 8 20 8"/>
-        </svg>
-        Slides
-      </h2>
+      <h2 class="section-title">Slides</h2>
       <ul id="slides-list" class="video-list"></ul>
     </div>
 
     <!-- Iframe-embedded streams -->
     <div id="iframe-section" class="section hidden">
-      <h2 class="section-title">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-             stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/>
-          <line x1="8" y1="21" x2="16" y2="21"/>
-          <line x1="12" y1="17" x2="12" y2="21"/>
-        </svg>
-        Embedded Streams
-      </h2>
+      <h2 class="section-title">Players incorporados</h2>
       <ul id="iframe-list" class="video-list"></ul>
     </div>
 
     <!-- Empty state -->
     <div id="empty-state" class="empty-state hidden">
-      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.4">
-        <circle cx="11" cy="11" r="8"/>
-        <line x1="21" y1="21" x2="16.65" y2="16.65"/>
-      </svg>
-      <p>No videos detected on this page.</p>
-      <button type="button" id="btn-rescan" class="btn btn-secondary">Rescan</button>
+      <img class="empty-mark" src="../../brand/gm-mark.svg" alt="" width="24" height="55">
+      <p class="empty-title">Nenhum vídeo nesta página</p>
+      <p class="empty-hint">Dê play no vídeo e procure de novo. Alguns players só carregam o arquivo depois que começam a tocar.</p>
+      <button type="button" id="btn-rescan" class="btn">Procurar de novo</button>
     </div>
   </main>
 
   <footer>
-    <div class="footer-brand">
-      <span class="brand-name">Inventing Fire with AI</span>
-      <span class="brand-divider">&middot;</span>
-      <span class="brand-author">by Rich Crane</span>
-      <span class="brand-divider">&middot;</span>
+    <div class="footer-row">
+      <a class="footer-site" href="https://gabrielmaia.dev" target="_blank" rel="noopener">gabrielmaia.dev</a>
       <span class="brand-version" id="version"></span>
     </div>
-    <div class="footer-links">
-      <a href="https://www.inventingfirewith.ai" target="_blank" rel="noopener" title="Website">Web</a>
-      <a href="https://www.youtube.com/@InventingFirewithAI" target="_blank" rel="noopener" title="YouTube">YouTube</a>
-      <a href="https://podcasts.apple.com/us/podcast/inventing-fire-with-ai/id1814411467" target="_blank" rel="noopener" title="Apple Podcasts">Podcast</a>
-    </div>
+    <p class="footer-credit">
+      Baseado no <a href="https://github.com/ChiefInnovator/videodownloader" target="_blank" rel="noopener">Video Downloader</a> de Rich Crane
+    </p>
   </footer>
 
   <script src="popup.js" type="module"></script>

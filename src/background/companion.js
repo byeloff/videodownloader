@@ -41,7 +41,7 @@ export async function companionSettings() {
 
 function connect() {
   if (typeof chrome.runtime.connectNative !== 'function') {
-    throw new Error('Native messaging is not available yet — reload the extension after enabling Enhanced Downloader');
+    throw new Error('O Native Messaging ainda não está disponível: recarregue a extensão depois de ativar o Enhanced Downloader');
   }
   return chrome.runtime.connectNative(COMPANION_HOST);
 }
@@ -120,13 +120,13 @@ function publicCompanionJob(job) {
 export async function startCompanionDownload({ jobId, url, quality, subfolder = '', cookiesFromBrowser = false, onProgress }) {
   const settings = await companionSettings();
   if (!settings.supported || !settings.enabled || !settings.permitted) {
-    throw new Error('Turn on Enhanced Downloader in Settings to download this video');
+    throw new Error('Ative o Enhanced Downloader nas configurações para baixar este vídeo');
   }
   const watchUrl = isYouTubeUrl(url) ? youTubeWatchUrl(url) : null;
-  if (!watchUrl) throw new Error('Enhanced Downloader does not support this video');
+  if (!watchUrl) throw new Error('O Enhanced Downloader não suporta este vídeo');
   if (!COMPANION_QUALITIES.includes(quality)) quality = 'best';
   for (const job of jobs.values()) {
-    if (job.sourceUrl === url && job.state === 'running') throw new Error('This video is already downloading');
+    if (job.sourceUrl === url && job.state === 'running') throw new Error('Este vídeo já está sendo baixado');
   }
 
   const port = connect();

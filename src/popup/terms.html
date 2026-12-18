@@ -1,225 +1,94 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Video Downloader — Terms of Use</title>
-  <style>
-    :root {
-      --bg: #1a1a2e;
-      --bg-card: #16213e;
-      --text: #e0e0e0;
-      --text-muted: #8a8fa8;
-      --accent: #6C5CE7;
-      --accent-hover: #5a4bd5;
-      --fire: #FF6B35;
-      --border: #2a2d45;
-    }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-
-    body {
-      width: 420px;
-      max-height: 520px;
-      overflow-y: auto;
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-      font-size: 13px;
-      line-height: 1.5;
-      color: var(--text);
-      background: var(--bg);
-      padding: 20px;
-    }
-
-    .logo {
-      text-align: center;
-      margin-bottom: 16px;
-    }
-
-    .logo h1 {
-      font-size: 16px;
-      color: #fff;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-    }
-
-    .logo h1 svg { color: var(--fire); }
-
-    .logo p {
-      font-size: 11px;
-      color: var(--fire);
-      margin-top: 4px;
-      font-weight: 500;
-    }
-
-    .terms-box {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 16px;
-      margin-bottom: 16px;
-      max-height: 300px;
-      overflow-y: auto;
-    }
-
-    .terms-box h2 {
-      font-size: 13px;
-      color: #fff;
-      margin-bottom: 10px;
-    }
-
-    .terms-box h3 {
-      font-size: 12px;
-      color: var(--accent);
-      margin: 12px 0 6px;
-    }
-
-    .terms-box p {
-      font-size: 12px;
-      color: var(--text-muted);
-      margin-bottom: 8px;
-    }
-
-    .terms-box ul {
-      font-size: 12px;
-      color: var(--text-muted);
-      margin: 0 0 8px 20px;
-    }
-
-    .terms-box ul li { margin-bottom: 4px; }
-
-    .actions {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .btn {
-      display: block;
-      width: 100%;
-      padding: 10px;
-      border: none;
-      border-radius: 6px;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-      text-align: center;
-      transition: background 0.15s;
-    }
-
-    .btn-accept {
-      background: var(--accent);
-      color: #fff;
-    }
-
-    .btn-accept:hover { background: var(--accent-hover); }
-
-    .btn-decline {
-      background: transparent;
-      color: var(--text-muted);
-      border: 1px solid var(--border);
-    }
-
-    .btn-decline:hover { background: var(--bg-card); }
-
-    .copyright {
-      text-align: center;
-      font-size: 10px;
-      color: var(--text-muted);
-      margin-top: 12px;
-    }
-  </style>
+  <title>Video Downloader — Termos de uso</title>
+  <link rel="stylesheet" href="../ui/brand.css">
+  <link rel="stylesheet" href="terms.css">
 </head>
 <body>
-  <div class="logo">
-    <h1>
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <polygon points="23 7 16 12 23 17 23 7"/>
-        <rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>
-      </svg>
-      Video Downloader
-    </h1>
-    <p>Inventing Fire with AI &mdash; by Rich Crane</p>
-  </div>
+  <header class="terms-head">
+    <img class="mark" src="../../brand/gm-mark.svg" alt="" width="14" height="32">
+    <div>
+      <h1>Termos de uso e privacidade</h1>
+      <p class="sub">Leia antes de usar o Video Downloader.</p>
+    </div>
+  </header>
 
-  <div class="terms-box">
-    <h2>Terms of Use &amp; Privacy Policy</h2>
-
-    <h3>Intended Use</h3>
+  <div class="terms-box" tabindex="0">
+    <h2>Uso pretendido</h2>
     <p>
-      Video Downloader is designed to help users save video content for
-      legitimate offline viewing purposes, such as archiving content you
-      have authorized access to, personal backups, or accessibility needs.
+      O Video Downloader serve para salvar vídeos para assistir offline com
+      finalidade legítima, como arquivar conteúdo ao qual você tem acesso
+      autorizado, fazer cópias pessoais ou atender a necessidades de
+      acessibilidade.
     </p>
 
-    <h3>User Responsibilities</h3>
-    <p>By using this extension, you agree that:</p>
+    <h2>Suas responsabilidades</h2>
+    <p>Ao usar esta extensão, você concorda que:</p>
     <ul>
-      <li>You will not use this extension to infringe upon the intellectual
-          property rights of any content owner or distributor.</li>
-      <li>You will not use this extension to circumvent digital rights
-          management (DRM) systems or other technological protection
-          measures in violation of applicable law.</li>
-      <li>You will not use this extension for any unlawful purpose,
-          including but not limited to unauthorized redistribution of
-          copyrighted material.</li>
-      <li>You are solely responsible for ensuring that your use of
-          downloaded content complies with all applicable laws, regulations,
-          and terms of service of the content provider.</li>
+      <li>Não vai usá-la para violar direitos de propriedade intelectual de
+          qualquer titular ou distribuidor de conteúdo.</li>
+      <li>Não vai usá-la para contornar sistemas de gestão de direitos
+          digitais (DRM) ou outras medidas técnicas de proteção em violação
+          à lei aplicável.</li>
+      <li>Não vai usá-la para nenhum fim ilegal, incluindo, sem se limitar
+          a, a redistribuição não autorizada de material protegido por
+          direitos autorais.</li>
+      <li>É o único responsável por garantir que o uso do conteúdo baixado
+          cumpre todas as leis, regulamentos e termos de serviço do
+          provedor do conteúdo.</li>
     </ul>
 
-    <h3>Disclaimer of Warranties</h3>
+    <h2>Isenção de garantias</h2>
     <p>
-      This extension is provided "as is" and "as available" without
-      warranties of any kind, either express or implied, including but not
-      limited to implied warranties of merchantability, fitness for a
-      particular purpose, and non-infringement. The developers make no
-      warranty that the extension will be error-free, uninterrupted, or
-      that any defects will be corrected.
+      Esta extensão é fornecida “no estado em que se encontra” e “conforme
+      disponível”, sem garantias de nenhum tipo, expressas ou implícitas,
+      incluindo, sem se limitar a, garantias implícitas de comerciabilidade,
+      adequação a uma finalidade específica e não violação. Os
+      desenvolvedores não garantem que a extensão estará livre de erros,
+      funcionará sem interrupções ou que defeitos serão corrigidos.
     </p>
 
-    <h3>Limitation of Liability</h3>
+    <h2>Limitação de responsabilidade</h2>
     <p>
-      In no event shall the developers, contributors, or Rich Crane be
-      liable for any direct, indirect, incidental, special, consequential,
-      or punitive damages arising out of or in connection with your use of
-      this extension, regardless of the cause of action or the theory of
-      liability.
+      Em nenhuma hipótese os desenvolvedores, colaboradores ou Rich Crane
+      serão responsáveis por danos diretos, indiretos, incidentais,
+      especiais, consequentes ou punitivos decorrentes ou relacionados ao
+      uso desta extensão, qualquer que seja a causa ou a teoria de
+      responsabilidade.
     </p>
 
-    <h3>Privacy</h3>
+    <h2>Privacidade</h2>
     <p>
-      Video Downloader operates entirely within your browser. No personal
-      data, browsing history, video URLs, or downloaded content is
-      collected, transmitted, or stored on external servers. All processing
-      occurs locally on your device. Authentication tokens used for video
-      access are held in memory only and are never persisted. Unless you
-      turn it off in Settings, the extension asks GitHub once a day for the
-      latest release number so it can tell you when an update is available;
-      that request carries no cookies or identifiers.
+      O Video Downloader funciona inteiramente no seu navegador. Nenhum dado
+      pessoal, histórico de navegação, endereço de vídeo ou conteúdo baixado
+      é coletado, transmitido ou guardado em servidores externos. Todo o
+      processamento acontece no seu dispositivo. Os tokens de autenticação
+      usados para acessar vídeos ficam só na memória e nunca são gravados.
+      A menos que você desligue isso nas configurações, a extensão pergunta
+      ao GitHub uma vez por dia qual é o número da versão mais recente, para
+      avisar quando há atualização; essa requisição não leva cookies nem
+      identificadores.
     </p>
 
-    <h3>Changes</h3>
+    <h2>Alterações</h2>
     <p>
-      These terms may be updated in future versions of the extension.
-      Continued use after any changes constitutes acceptance of the
-      revised terms.
+      Estes termos podem mudar em versões futuras da extensão. Continuar
+      usando depois de uma mudança significa aceitar os termos revisados.
     </p>
   </div>
 
   <div class="actions">
-    <button type="button" id="btn-accept" class="btn btn-accept">
-      I Agree &mdash; Continue
-    </button>
-    <button type="button" id="btn-decline" class="btn btn-decline">
-      Decline
-    </button>
+    <button type="button" id="btn-accept" class="btn btn-primary">Concordo e continuar</button>
+    <button type="button" id="btn-decline" class="btn btn-secondary">Recusar</button>
   </div>
 
-  <p class="copyright">&copy; 2026 Richard Crane. All rights reserved. <span id="version"></span></p>
-
+  <footer class="terms-foot">
+    <span>&copy; 2026 Richard Crane. Todos os direitos reservados.</span>
+    <span id="version"></span>
+  </footer>
   <script src="terms.js"></script>
 </body>
 </html>

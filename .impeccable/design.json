@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-10-31T12:53:18+00:00",
+  "generatedAt": "2026-12-17T00:00:00+00:00",
   "title": "Design System: Video Downloader",
   "extensions": {
     "colorMeta": {
@@ -163,6 +163,111 @@
         "role": "neutral",
         "displayName": "Hairline Strong",
         "canonical": "rgba(242, 236, 227, 0.16)"
+      },
+      "gm-preto": {
+        "role": "neutral",
+        "displayName": "Preto",
+        "canonical": "#000000",
+        "tonalRamp": [
+          "#000000",
+          "#121212",
+          "#262626",
+          "#3a3a38",
+          "#555553",
+          "#777777",
+          "#a3a29c",
+          "#cfcdc6"
+        ]
+      },
+      "gm-grafite": {
+        "role": "neutral",
+        "displayName": "Grafite",
+        "canonical": "#121212",
+        "tonalRamp": [
+          "#121212",
+          "#262626",
+          "#3a3a38",
+          "#555553",
+          "#777777",
+          "#a3a29c",
+          "#cfcdc6",
+          "#f2f0e8"
+        ]
+      },
+      "gm-halo": {
+        "role": "neutral",
+        "displayName": "Halo",
+        "canonical": "#3a3a38",
+        "tonalRamp": [
+          "#121212",
+          "#262626",
+          "#3a3a38",
+          "#555553",
+          "#777777",
+          "#a3a29c",
+          "#cfcdc6",
+          "#f2f0e8"
+        ]
+      },
+      "gm-cinza": {
+        "role": "neutral",
+        "displayName": "Cinza",
+        "canonical": "#777777",
+        "tonalRamp": [
+          "#121212",
+          "#262626",
+          "#3a3a38",
+          "#555553",
+          "#777777",
+          "#a3a29c",
+          "#cfcdc6",
+          "#f2f0e8"
+        ]
+      },
+      "gm-cinza-claro": {
+        "role": "neutral",
+        "displayName": "Cinza Claro",
+        "canonical": "#a3a29c",
+        "tonalRamp": [
+          "#121212",
+          "#262626",
+          "#3a3a38",
+          "#555553",
+          "#777777",
+          "#a3a29c",
+          "#cfcdc6",
+          "#f2f0e8"
+        ]
+      },
+      "gm-off-white": {
+        "role": "neutral",
+        "displayName": "Off-white",
+        "canonical": "#f2f0e8",
+        "tonalRamp": [
+          "#121212",
+          "#262626",
+          "#3a3a38",
+          "#555553",
+          "#777777",
+          "#a3a29c",
+          "#cfcdc6",
+          "#f2f0e8"
+        ]
+      },
+      "gm-sangue": {
+        "role": "primary",
+        "displayName": "Sangue",
+        "canonical": "#b11d16",
+        "tonalRamp": [
+          "#3a0907",
+          "#5e0f0b",
+          "#84150f",
+          "#b11d16",
+          "#d4362e",
+          "#e2675f",
+          "#eea09b",
+          "#f9dcda"
+        ]
       }
     },
     "typographyMeta": {
@@ -185,6 +290,46 @@
       "label": {
         "displayName": "Label",
         "purpose": "Mono readouts, tags, and meta; never prose."
+      },
+      "ext-page-title": {
+        "displayName": "Extension Page Title",
+        "purpose": "Settings page heading, uppercase."
+      },
+      "ext-headline": {
+        "displayName": "Extension Headline",
+        "purpose": "Terms heading and empty-state line, uppercase."
+      },
+      "ext-wordmark": {
+        "displayName": "Extension Wordmark",
+        "purpose": "VIDEO DOWNLOADER beside the sigil in the popup header."
+      },
+      "ext-title": {
+        "displayName": "Extension Title",
+        "purpose": "Video titles in the page's own case; settings section headings in uppercase."
+      },
+      "ext-body": {
+        "displayName": "Extension Body",
+        "purpose": "Popup base size, settings hints and checkbox labels."
+      },
+      "ext-body-small": {
+        "displayName": "Extension Body Small",
+        "purpose": "Terms prose, empty-state hint, terms subline, in cinza claro."
+      },
+      "ext-control": {
+        "displayName": "Extension Control",
+        "purpose": "Uppercase button labels."
+      },
+      "ext-label": {
+        "displayName": "Extension Label",
+        "purpose": "Uppercase section titles, field labels, select-all."
+      },
+      "ext-mono": {
+        "displayName": "Extension Mono",
+        "purpose": "Status, slash-separated metadata, progress readout, footer; tabular numerals."
+      },
+      "ext-mono-field": {
+        "displayName": "Extension Mono Field",
+        "purpose": "Text inputs, selects, code."
       }
     },
     "shadows": [
@@ -209,6 +354,11 @@
         "name": "meter-pulse",
         "value": "wave 1.2-2s ease-in-out infinite",
         "purpose": "Filled booth meter bars only; disabled under prefers-reduced-motion."
+      },
+      {
+        "name": "gm-ease",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Extension UI: 120-160ms color/border transitions on controls; 320ms capture-meter fill width. All transitions off under prefers-reduced-motion."
       }
     ],
     "breakpoints": [
@@ -227,6 +377,93 @@
       {
         "name": "hero-stack",
         "value": "960px"
+      }
+    ],
+    "worlds": [
+      {
+        "id": "signal-booth",
+        "name": "The Signal Booth",
+        "appliesTo": [
+          "docs/"
+        ],
+        "tokens": "unprefixed"
+      },
+      {
+        "id": "gabrielmaia-dev-object",
+        "name": "The gabrielmaia.dev Object",
+        "appliesTo": [
+          "src/popup/",
+          "src/options/",
+          "src/ui/",
+          "icons/",
+          "brand/gm-mark.svg"
+        ],
+        "tokens": "gm-* colors, ext-* typography/rounded/spacing/components",
+        "source": "src/ui/brand.css",
+        "narrative": {
+          "northStar": "The gabrielmaia.dev Object",
+          "overview": "The extension's pages are objects of Gabriel Maia's personal identity, not a generic extension: a black, grained sheet where off-white type does the work and red appears only where something is being captured. Black ground with the kit's fine monochrome grain, hairline halo rules dividing the sheet into strips, square corners everywhere, Inter Tight uppercase for names and controls, IBM Plex Mono for every measurement. It refuses the rounded, purple, card-stack extension template.\n\nDensity is operational: a 420px popup read top to bottom (wordmark and settings, one mono status line, the save-to row, one full-width solid control, hairline-separated video rows), and settings and terms pages that keep the same strips and controls at a slightly larger size. The one authored moment is the capture meter: the brand's red waveform bars filling over halo bars while a video downloads. UI copy is pt-BR.",
+          "keyCharacteristics": [
+            "Black (#000) grained ground; grafite strips and frames; halo hairlines; off-white type; the kit's neutrals cover essentially every pixel.",
+            "Sangue red is a capture signal, never text and never a fill behind text.",
+            "Square corners (0px) on every control, field, frame and meter.",
+            "Inter Tight 500 uppercase for headings and controls; titles that come from the page keep their own case.",
+            "IBM Plex Mono for status, metadata, progress, paths and the footer, with \"/\" separating measurements.",
+            "Exactly one solid off-white control per screen; everything else is outlined.",
+            "The GM secondary sigil (off-white) is the mark in headers, the empty state and the toolbar icon."
+          ],
+          "rules": [
+            {
+              "name": "The Blood Is Capture Rule",
+              "body": "Sangue marks something being captured or failing to be: meter fill, error square, live square. It is never text, never a button, never a background behind words, and never decoration.",
+              "section": "colors"
+            },
+            {
+              "name": "The Small Text Is Cinza Claro Rule",
+              "body": "Text smaller than 14px on the grained black is off-white or cinza claro. Cinza (#777) draws lines, not letters.",
+              "section": "colors"
+            },
+            {
+              "name": "The Page Keeps Its Case Rule",
+              "body": "Controls, headings, labels and the wordmark are uppercase. Titles that come from the page (video and slide names) stay in mixed case: they are scanned, truncated at one line, and uppercase would cost scanability in an operate surface.",
+              "section": "typography"
+            },
+            {
+              "name": "The Slash Ledger Rule",
+              "body": "Measurements read as one uppercase mono line separated by a halo \"/\": M3U8 / STREAM / 1080P / 42 MB. No pills, no badges with fills; only the encrypted marker brightens to off-white and the live marker gains a red square.",
+              "section": "typography"
+            },
+            {
+              "name": "The Eleven Pixel Floor Rule",
+              "body": "Functional text is 11px or larger. Nothing a user must read goes smaller.",
+              "section": "typography"
+            },
+            {
+              "name": "The Grain Is The Only Atmosphere Rule",
+              "body": "No shadows, glows, gradients or blur. If a surface needs separation, give it a halo rule or a grafite fill.",
+              "section": "elevation"
+            }
+          ],
+          "dos": [
+            "Do take every color from the gm-* tokens via `src/ui/brand.css` custom properties.",
+            "Do keep sangue (#b11d16) to the capture meter fill, error squares and live squares (The Blood Is Capture Rule).",
+            "Do use cinza claro (#a3a29c) or off-white for all small text; keep cinza (#777777) for rules, icons and borders.",
+            "Do keep one solid off-white control per screen and outline everything else.",
+            "Do set controls, headings and labels in uppercase Inter Tight; leave page-sourced titles in their own case.",
+            "Do put measurements in IBM Plex Mono, uppercase in the metadata row, separated by a halo \"/\".",
+            "Do keep corners at 0px and structure with 1px halo hairlines.",
+            "Do keep functional text at 11px or larger and UI copy in pt-BR.",
+            "Do end each page with the footer: GABRIELMAIA.DEV, version, and \"Baseado no Video Downloader de Rich Crane\"."
+          ],
+          "donts": [
+            "Don't set any text, button or fill behind text in sangue.",
+            "Don't use cinza (#777777) for text smaller than 14px on the grained ground.",
+            "Don't round corners, add shadows or glows, or use gradients.",
+            "Don't bring marketing-world tokens (ember, signal teal, ink, bone, Fraunces, Figtree, JetBrains Mono) into extension files, or extension tokens into `docs/`.",
+            "Don't load fonts or icons from the network; they ship with the extension.",
+            "Don't turn metadata into filled pills or badges."
+          ]
+        }
       }
     ]
   },
@@ -277,6 +514,54 @@
       "description": "Schematic of the popup mid-download; the signature object.",
       "html": "<div class=\"ds-booth\"><div class=\"ds-booth-head\"><span class=\"ds-led\"></span>This page<span class=\"ds-count\">3 found</span></div><div class=\"ds-booth-row\"><span class=\"ds-title\">Quarterly All-Hands.mp4</span><span class=\"ds-tag\">1080p</span></div><div class=\"ds-meter\"><i class=\"on\"></i><i class=\"on\"></i><i class=\"on\"></i><i class=\"on\"></i><i class=\"on\"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class=\"ds-readout\"><b>42% done</b><span>2.4 MB/s</span></div></div>",
       "css": ":host{--ink:#0b0907;--ink-2:#120f0c;--ink-3:#1a1613;--bone:#f2ece3;--bone-dim:#c9bfb0;--bone-faint:#8a8072;--ember:#ff6a1a;--ember-2:#ffb347;--signal:#5ae2c6;--line:rgba(242,236,227,.08);--line-strong:rgba(242,236,227,.16);}.ds-booth{width:360px;border:1px solid var(--line-strong);border-radius:14px;background:var(--ink-2);font:500 12px 'JetBrains Mono',ui-monospace,monospace;color:var(--bone-dim);box-shadow:0 30px 60px -30px rgba(0,0,0,.8);padding-bottom:18px}.ds-booth-head{display:flex;align-items:center;gap:10px;padding:14px 20px;border-bottom:1px solid var(--line);text-transform:uppercase;letter-spacing:.14em;font-size:11px;color:var(--bone-faint)}.ds-led{width:7px;height:7px;border-radius:50%;background:var(--signal)}.ds-count{margin-left:auto;color:var(--signal)}.ds-booth-row{display:flex;justify-content:space-between;padding:18px 20px 0}.ds-title{font:600 15px Figtree,system-ui,sans-serif;color:var(--bone)}.ds-tag{text-transform:uppercase;letter-spacing:.1em;font-size:11px;color:var(--ember-2)}.ds-meter{display:flex;gap:3px;align-items:center;height:44px;margin:16px 20px 12px}.ds-meter i{flex:1;height:18%;border-radius:2px;background:var(--line-strong)}.ds-meter i.on{background:var(--ember);height:80%}.ds-readout{display:flex;gap:18px;padding:0 20px;font-variant-numeric:tabular-nums}.ds-readout b{color:var(--signal)}"
+    },
+    {
+      "name": "Extension Button",
+      "kind": "button",
+      "refersTo": "ext-button",
+      "description": "Extension UI: the default outlined control (BAIXAR on rows).",
+      "html": "<button class=\"ds-ext-btn\">Baixar</button>",
+      "css": ":host{--gm-preto:#000000;--gm-grafite:#121212;--gm-halo:#3a3a38;--gm-cinza:#777777;--gm-cinza-claro:#a3a29c;--gm-off-white:#f2f0e8;--gm-sangue:#b11d16;--gm-display:'Inter Tight','Helvetica Neue',Arial,sans-serif;--gm-mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;--gm-ease:cubic-bezier(.16,1,.3,1);}.ds-ext-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:30px;padding:0 14px;border:1px solid var(--gm-off-white);border-radius:0;background:transparent;color:var(--gm-off-white);font:500 11.5px/1 var(--gm-display);letter-spacing:.06em;text-transform:uppercase;cursor:pointer;transition:background-color 160ms var(--gm-ease),color 160ms var(--gm-ease),border-color 160ms var(--gm-ease)}.ds-ext-btn:hover{background:var(--gm-off-white);color:var(--gm-preto)}.ds-ext-btn:active{transform:translateY(1px)}.ds-ext-btn:focus-visible{outline:1px solid var(--gm-off-white);outline-offset:2px}"
+    },
+    {
+      "name": "Extension Primary Button",
+      "kind": "button",
+      "refersTo": "ext-button-primary",
+      "description": "Extension UI: the one solid control per screen.",
+      "html": "<button class=\"ds-ext-btn ds-ext-btn-primary\">Baixar todos</button>",
+      "css": ":host{--gm-preto:#000000;--gm-grafite:#121212;--gm-halo:#3a3a38;--gm-cinza:#777777;--gm-cinza-claro:#a3a29c;--gm-off-white:#f2f0e8;--gm-sangue:#b11d16;--gm-display:'Inter Tight','Helvetica Neue',Arial,sans-serif;--gm-mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;--gm-ease:cubic-bezier(.16,1,.3,1);}.ds-ext-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:30px;padding:0 14px;border:1px solid var(--gm-off-white);border-radius:0;background:transparent;color:var(--gm-off-white);font:500 11.5px/1 var(--gm-display);letter-spacing:.06em;text-transform:uppercase;cursor:pointer;transition:background-color 160ms var(--gm-ease),color 160ms var(--gm-ease),border-color 160ms var(--gm-ease)}.ds-ext-btn:hover{background:var(--gm-off-white);color:var(--gm-preto)}.ds-ext-btn:active{transform:translateY(1px)}.ds-ext-btn:focus-visible{outline:1px solid var(--gm-off-white);outline-offset:2px}.ds-ext-btn-primary{background:var(--gm-off-white);color:var(--gm-preto);min-height:36px;font-size:12px;width:320px}.ds-ext-btn-primary:hover{background:transparent;color:var(--gm-off-white)}"
+    },
+    {
+      "name": "Extension Secondary Button",
+      "kind": "button",
+      "refersTo": "ext-button-secondary",
+      "description": "Extension UI: quiet actions (COPIAR LINK, PAUSAR, CANCELAR).",
+      "html": "<button class=\"ds-ext-btn ds-ext-btn-secondary\">Copiar link</button>",
+      "css": ":host{--gm-preto:#000000;--gm-grafite:#121212;--gm-halo:#3a3a38;--gm-cinza:#777777;--gm-cinza-claro:#a3a29c;--gm-off-white:#f2f0e8;--gm-sangue:#b11d16;--gm-display:'Inter Tight','Helvetica Neue',Arial,sans-serif;--gm-mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;--gm-ease:cubic-bezier(.16,1,.3,1);}.ds-ext-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:30px;padding:0 14px;border:1px solid var(--gm-off-white);border-radius:0;background:transparent;color:var(--gm-off-white);font:500 11.5px/1 var(--gm-display);letter-spacing:.06em;text-transform:uppercase;cursor:pointer;transition:background-color 160ms var(--gm-ease),color 160ms var(--gm-ease),border-color 160ms var(--gm-ease)}.ds-ext-btn:hover{background:var(--gm-off-white);color:var(--gm-preto)}.ds-ext-btn:active{transform:translateY(1px)}.ds-ext-btn:focus-visible{outline:1px solid var(--gm-off-white);outline-offset:2px}.ds-ext-btn-secondary{border-color:var(--gm-halo);color:var(--gm-cinza-claro)}.ds-ext-btn-secondary:hover{border-color:var(--gm-off-white);background:transparent;color:var(--gm-off-white)}"
+    },
+    {
+      "name": "Extension Field",
+      "kind": "input",
+      "refersTo": "ext-field",
+      "description": "Extension UI: square mono text field.",
+      "html": "<input class=\"ds-ext-field\" type=\"text\" placeholder=\"ex.: Cursos/Python\">",
+      "css": ":host{--gm-preto:#000000;--gm-grafite:#121212;--gm-halo:#3a3a38;--gm-cinza:#777777;--gm-cinza-claro:#a3a29c;--gm-off-white:#f2f0e8;--gm-sangue:#b11d16;--gm-display:'Inter Tight','Helvetica Neue',Arial,sans-serif;--gm-mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;--gm-ease:cubic-bezier(.16,1,.3,1);}.ds-ext-field{min-height:30px;padding:0 10px;border:1px solid var(--gm-halo);border-radius:0;background:var(--gm-preto);color:var(--gm-off-white);font:400 12px/1.2 var(--gm-mono);outline:none;transition:border-color 160ms var(--gm-ease)}.ds-ext-field::placeholder{color:var(--gm-cinza-claro)}.ds-ext-field:hover{border-color:var(--gm-cinza)}.ds-ext-field:focus{border-color:var(--gm-off-white)}"
+    },
+    {
+      "name": "Extension Video Row",
+      "kind": "card",
+      "refersTo": "ext-video-row",
+      "description": "Extension UI: hairline row with 16:9 frame, page-case title and slash-ledger metadata.",
+      "html": "<div class=\"ds-ext-row\"><div class=\"ds-ext-thumb\"><span>0:04</span></div><div class=\"ds-ext-det\"><div class=\"ds-ext-title\">Quarterly All-Hands</div><div class=\"ds-ext-meta\"><span>M3U8</span><span>Stream</span><span>1080p</span><span>42 MB</span></div></div></div>",
+      "css": ":host{--gm-preto:#000000;--gm-grafite:#121212;--gm-halo:#3a3a38;--gm-cinza:#777777;--gm-cinza-claro:#a3a29c;--gm-off-white:#f2f0e8;--gm-sangue:#b11d16;--gm-display:'Inter Tight','Helvetica Neue',Arial,sans-serif;--gm-mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;--gm-ease:cubic-bezier(.16,1,.3,1);}.ds-ext-row{display:flex;align-items:center;gap:12px;width:384px;padding:14px 18px 16px;background:var(--gm-preto);border-bottom:1px solid var(--gm-halo);color:var(--gm-off-white);font-family:var(--gm-display);transition:background-color 160ms var(--gm-ease)}.ds-ext-row:hover{background:#121212}.ds-ext-thumb{position:relative;flex-shrink:0;width:112px;height:63px;border:1px solid var(--gm-halo);background:var(--gm-grafite)}.ds-ext-thumb span{position:absolute;right:1px;bottom:1px;padding:2px 5px;background:var(--gm-preto);font:500 11px/1.2 var(--gm-mono)}.ds-ext-det{min-width:0}.ds-ext-title{font:500 14px/1.25 var(--gm-display);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ds-ext-meta{margin-top:6px;font:400 11px/1.4 var(--gm-mono);letter-spacing:.03em;text-transform:uppercase;color:var(--gm-cinza-claro)}.ds-ext-meta>*+*::before{content:'/';margin:0 6px;color:var(--gm-halo)}"
+    },
+    {
+      "name": "Capture Meter",
+      "kind": "custom",
+      "refersTo": "ext-capture-meter",
+      "description": "Extension UI signature: the brand's red waveform filling over halo bars; off-white when complete; empty bars and a red square on error.",
+      "html": "<div class=\"ds-ext-meter\"><div class=\"ds-ext-bar\"><div class=\"ds-ext-fill\"></div></div><div class=\"ds-ext-read\">Segmento 31/50 · 62% · 1,2 MB/s · faltam 8s</div></div>",
+      "css": ":host{--gm-preto:#000000;--gm-grafite:#121212;--gm-halo:#3a3a38;--gm-cinza:#777777;--gm-cinza-claro:#a3a29c;--gm-off-white:#f2f0e8;--gm-sangue:#b11d16;--gm-display:'Inter Tight','Helvetica Neue',Arial,sans-serif;--gm-mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;--gm-ease:cubic-bezier(.16,1,.3,1);}.ds-ext-meter{width:320px;padding:14px;background:var(--gm-preto)}.ds-ext-bar{height:14px;background:var(--gm-halo);-webkit-mask:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='14'%3E%3Cg fill='%23000'%3E%3Crect x='0' y='4' width='2' height='6'/%3E%3Crect x='5' y='2' width='2' height='10'/%3E%3Crect x='10' y='5' width='2' height='4'/%3E%3Crect x='15' y='1' width='2' height='12'/%3E%3Crect x='20' y='3' width='2' height='8'/%3E%3Crect x='25' y='0' width='2' height='14'/%3E%3Crect x='30' y='4' width='2' height='6'/%3E%3Crect x='35' y='2' width='2' height='10'/%3E%3Crect x='40' y='5' width='2' height='4'/%3E%3Crect x='45' y='1' width='2' height='12'/%3E%3Crect x='50' y='3' width='2' height='8'/%3E%3Crect x='55' y='5' width='2' height='4'/%3E%3C/g%3E%3C/svg%3E\") repeat-x left center / 60px 14px;mask:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='14'%3E%3Cg fill='%23000'%3E%3Crect x='0' y='4' width='2' height='6'/%3E%3Crect x='5' y='2' width='2' height='10'/%3E%3Crect x='10' y='5' width='2' height='4'/%3E%3Crect x='15' y='1' width='2' height='12'/%3E%3Crect x='20' y='3' width='2' height='8'/%3E%3Crect x='25' y='0' width='2' height='14'/%3E%3Crect x='30' y='4' width='2' height='6'/%3E%3Crect x='35' y='2' width='2' height='10'/%3E%3Crect x='40' y='5' width='2' height='4'/%3E%3Crect x='45' y='1' width='2' height='12'/%3E%3Crect x='50' y='3' width='2' height='8'/%3E%3Crect x='55' y='5' width='2' height='4'/%3E%3C/g%3E%3C/svg%3E\") repeat-x left center / 60px 14px}.ds-ext-fill{height:100%;width:62%;background:var(--gm-sangue);transition:width 320ms var(--gm-ease),background-color 240ms var(--gm-ease)}.ds-ext-meter:hover .ds-ext-fill{width:100%;background:var(--gm-off-white)}.ds-ext-read{margin-top:6px;font:400 11px/1.45 var(--gm-mono);letter-spacing:.02em;color:var(--gm-cinza-claro);font-variant-numeric:tabular-nums}"
     }
   ],
   "narrative": {

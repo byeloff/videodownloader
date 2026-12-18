@@ -55,9 +55,9 @@ export function parseMpd(xml, baseUrl) {
   try {
     mpd = parseXml(xml);
   } catch (err) {
-    throw new Error(`Failed to parse MPD XML: ${err.message}`);
+    throw new Error(`Não foi possível ler o MPD: ${err.message}`);
   }
-  if (mpd.name !== 'MPD') throw new Error('Failed to parse MPD XML');
+  if (mpd.name !== 'MPD') throw new Error('Não foi possível ler o MPD');
 
   // Resolve BaseURL if present
   const mpdBase = resolveBaseUrl(mpd, baseUrl);

@@ -69,3 +69,26 @@ export function filenameFromUrl(url, fallbackExt = 'mp4') {
   } catch { /* ignore */ }
   return `video_${Date.now()}.${fallbackExt}`;
 }
+
+/** "1:02:03" / "12:34" for a duration in seconds; '' when unknown or live. */
+export function formatDuration(seconds) {
+  if (!Number.isFinite(seconds) || seconds <= 0) return '';
+  const s = Math.round(seconds);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = String(s % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
+}
+
+/**
+ * Normalize the download subfolder ("Cursos/Python") so chrome.downloads
+ * accepts it: relative, no "." / ".." parts, no characters Windows or macOS
+ * reject. Returns '' for the default Downloads folder.
+ */
+export function cleanSubfolder(path) {
+  return String(path || '')
+    .split(/[\\/]+/)
+    .map(part => part.replace(/[<>:"|?*\u0000-\u001f]/g, '').trim().replace(/^\.+|\.+$/g, ''))
+    .filter(Boolean)
+    .join('/');
+}

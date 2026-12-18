@@ -1,3 +1,4 @@
+import { cleanSubfolder } from '../utils/formats.js';
 /**
  * Options page — load/save user preferences to chrome.storage.sync.
  */
@@ -33,10 +34,14 @@ function save() {
     if (!el) continue;
     values[key] = el.type === 'checkbox' ? el.checked : el.value.trim();
   }
+  // Same rules as the popup's folder picker: a clean path inside Downloads.
+  values.downloadPath = cleanSubfolder(values.downloadPath);
+  const pathEl = document.getElementById('downloadPath');
+  if (pathEl) pathEl.value = values.downloadPath;
 
   chrome.storage.sync.set(values, () => {
     const status = document.getElementById('save-status');
-    status.textContent = 'Saved';
+    status.textContent = 'Salvo';
     setTimeout(() => { status.textContent = ''; }, 2000);
   });
 }
@@ -58,7 +63,7 @@ async function onCompanionToggle(event) {
   if (!box.checked) {
     await chrome.storage.sync.set({ companionEnabled: false });
     chrome.permissions.remove({ permissions: ['nativeMessaging'] }).catch(() => {});
-    setCompanionStatus('Turned off');
+    setCompanionStatus('Desativado');
     return;
   }
   // Must run inside the click (user gesture) to show Chrome's prompt.
@@ -70,16 +75,16 @@ async function onCompanionToggle(event) {
   }
   box.checked = granted;
   await chrome.storage.sync.set({ companionEnabled: granted });
-  setCompanionStatus(granted ? 'Enabled — click Test connection' : 'Permission not granted');
+  setCompanionStatus(granted ? 'Ativado: clique em Testar conexão' : 'Permissão não concedida');
 }
 
 async function testCompanion() {
-  setCompanionStatus('Checking…');
+  setCompanionStatus('Verificando…');
   const status = await chrome.runtime.sendMessage({ action: 'companionStatus' }).catch(err => ({ error: err.message }));
   if (status?.available) {
-    setCompanionStatus(`Connected — yt-dlp ${status.ytdlp}${status.ffmpeg ? ', ffmpeg found' : ', no ffmpeg (max 720p)'}`);
+    setCompanionStatus(`Conectado: yt-dlp ${status.ytdlp}${status.ffmpeg ? ', ffmpeg encontrado' : ', sem ffmpeg (máx. 720p)'}`);
   } else {
-    setCompanionStatus(status?.error || 'Not connected');
+    setCompanionStatus(status?.error || 'Não conectado');
   }
 }
 
@@ -97,15 +102,15 @@ function initCompanion() {
 
 function describeUpdate(status) {
   if (!status) return '';
-  if (!status.enabled) return 'Update checks are off';
-  if (status.error) return `Couldn't check: ${status.error}`;
-  if (status.available) return `v${status.latest} is available (you have v${status.current})`;
-  return status.latest ? `Up to date (v${status.current})` : '';
+  if (!status.enabled) return 'Verificação de versões desligada';
+  if (status.error) return `Não deu para verificar: ${status.error}`;
+  if (status.available) return `v${status.latest} disponível (você tem v${status.current})`;
+  return status.latest ? `Atualizada (v${status.current})` : '';
 }
 
 async function refreshUpdateStatus(force) {
   const el = document.getElementById('update-status');
-  if (force) el.textContent = 'Checking…';
+  if (force) el.textContent = 'Verificando…';
   const status = await chrome.runtime.sendMessage({ action: force ? 'checkForUpdateNow' : 'getUpdateStatus' })
     .catch(err => ({ enabled: true, error: err.message }));
   el.textContent = describeUpdate(status);
@@ -114,7 +119,7 @@ async function refreshUpdateStatus(force) {
     link.href = status.url;
     link.target = '_blank';
     link.rel = 'noopener';
-    link.textContent = ' — get it';
+    link.textContent = ' — baixar';
     el.append(link);
   }
 }

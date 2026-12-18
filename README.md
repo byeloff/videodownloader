@@ -23,7 +23,9 @@ Detect, extract, and download video content from web pages for offline viewing �
 - **Pause/resume/cancel** for stream assembly downloads; reopening the popup reconnects to downloads still running and blocks starting the same one twice
 - **Authentication forwarding** — fetches run with the browser's own cookies (`credentials: 'include'`, or inside the player frame); JWT tokens from an embed URL are sent as `Authorization: Bearer` only to that embed's host and its subdomains
 - **DRM detection** — warns users when Widevine/PlayReady/FairPlay (incl. `skd://` and DRM `KEYFORMAT`s) or Adobe Access prevents download
-- Clean dark-themed popup UI with video thumbnails and metadata
+- YouTube cards show the video's cover (`i.ytimg.com`, no referrer) and running time
+- Portuguese (pt-BR) interface in the gabrielmaia.dev identity (black grained ground, Inter Tight + IBM Plex Mono bundled in `fonts/`, red waveform progress meter), with video thumbnails (including a frame from each HLS/DASH stream) and running time
+- The same stream found under several URLs is listed once
 - Configurable preferred quality and download subfolder
 - **Enhanced Downloader (optional)** — a native-messaging helper wrapping [yt-dlp](https://github.com/yt-dlp/yt-dlp); off by default, not included in the Chrome Web Store build — see [companion/README.md](companion/README.md). If the optional Chrome sign-in can't be read, it retries once without it (sign-in-only videos then fail)
 - SPA-compatible via MutationObserver for dynamically loaded content
@@ -50,6 +52,8 @@ videodownloader/
 │   │   ├── popup.html/css/js         # Main UI with stream progress & DRM warnings
 │   ├── options/
 │   │   ├── options.html/css/js       # Settings page
+│   ├── ui/
+│   │   └── brand.css                 # Shared tokens, fonts, buttons and fields for popup, terms and settings
 │   └── utils/
 │       ├── formats.js                # MIME/extension/size utilities
 │       ├── hls-parser.js             # M3U8 parser with AES-128 key extraction
@@ -94,11 +98,13 @@ metadata is unavailable, resolution uses the platform API or embed HTML instead.
 
 ### 1. Generate Icons (optional — pre-built icons included)
 
+The toolbar icons (black tile, off-white download arrow over a red waveform) are hand-tuned per size in `scripts/icon-svg/`:
+
 ```bash
-node scripts/generate-icons.js
+for n in 16 32 48 128; do rsvg-convert -w $n -h $n scripts/icon-svg/icon$n.svg -o icons/icon$n.png; done
 ```
 
-Or open `scripts/generate-icons.html` in Chrome and click **Download All Icons**.
+(`scripts/generate-icons.js` still draws the original Video Downloader icon.)
 
 ### 2. Load the Extension
 

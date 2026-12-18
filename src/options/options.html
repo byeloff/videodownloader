@@ -1,107 +1,108 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Video Downloader — Settings</title>
+  <title>Video Downloader — Configurações</title>
+  <link rel="stylesheet" href="../ui/brand.css">
   <link rel="stylesheet" href="options.css">
 </head>
 <body>
   <div class="container">
-    <div class="brand-header">
-      <h1>Video Downloader Settings</h1>
-      <p class="brand-tagline">Inventing Fire with AI &mdash; by Rich Crane</p>
-    </div>
+    <header class="brand-header">
+      <img class="mark" src="../../brand/gm-mark.svg" alt="" width="12" height="28">
+      <h1>Configurações</h1>
+    </header>
 
     <section>
-      <label for="defaultQuality">Preferred quality</label>
+      <label for="defaultQuality">Qualidade preferida</label>
       <select id="defaultQuality">
-        <option value="">Highest available</option>
+        <option value="">A mais alta disponível</option>
         <option value="1080">1080p</option>
         <option value="720">720p</option>
         <option value="480">480p</option>
         <option value="360">360p</option>
       </select>
-      <p class="hint">For streams with multiple qualities, preselect the best one at or below this level.</p>
+      <p class="hint">Em streams com várias qualidades, já deixa marcada a melhor até este nível.</p>
     </section>
 
     <section>
-      <label for="downloadPath">Download subfolder</label>
-      <input id="downloadPath" type="text" placeholder="e.g. Videos">
-      <p class="hint">Relative to your default Chrome download directory. Leave blank for default.</p>
+      <label for="downloadPath">Subpasta de download</label>
+      <input id="downloadPath" type="text" placeholder="ex.: Vídeos">
+      <p class="hint">Dentro da pasta de downloads do Chrome. Deixe em branco para usar a própria pasta.</p>
     </section>
 
     <section class="checkbox-section">
       <label>
         <input id="checkForUpdates" type="checkbox">
-        Check for new versions
+        Procurar novas versões
       </label>
       <p class="hint">
-        Once a day the extension asks GitHub for the latest release number and shows
-        &ldquo;Update available&rdquo; in the popup. No cookies, identifiers, or usage data are sent.
-        This is the only request the extension makes that isn&rsquo;t part of a download.
+        Uma vez por dia a extensão pergunta ao GitHub qual é o número da versão mais recente e
+        mostra &ldquo;Nova versão&rdquo; no popup. Não envia cookies, identificadores nem dados de uso.
+        É a única requisição da extensão que não faz parte de um download.
       </p>
       <div class="actions">
-        <button type="button" id="btn-check-update" class="btn">Check now</button>
-        <span id="update-status" class="save-status"></span>
+        <button type="button" id="btn-check-update" class="btn btn-secondary">Verificar agora</button>
+        <span id="update-status" class="save-status" role="status"></span>
       </div>
     </section>
 
     <section id="companion-section" class="companion-section" hidden>
       <h2>Enhanced Downloader</h2>
       <p class="hint">
-        Downloads videos the extension can't save on its own, using a small helper app on
-        your computer built on <a href="https://github.com/yt-dlp/yt-dlp" target="_blank" rel="noopener">yt-dlp</a>.
-        Files are saved by the helper to your Downloads folder (plus the subfolder above),
-        not through Chrome. Only download videos you have the right to keep.
+        Baixa vídeos que a extensão não consegue salvar sozinha, usando um pequeno app auxiliar
+        no seu computador feito sobre o <a href="https://github.com/yt-dlp/yt-dlp" target="_blank" rel="noopener">yt-dlp</a>.
+        Os arquivos são salvos pelo auxiliar na sua pasta Downloads (mais a subpasta acima),
+        não pelo Chrome. Só baixe vídeos que você tem o direito de guardar.
       </p>
       <div class="checkbox-section">
         <label>
           <input id="companionEnabled" type="checkbox">
-          Enable Enhanced Downloader
+          Ativar o Enhanced Downloader
         </label>
       </div>
       <div class="checkbox-section">
         <label>
           <input id="ytCookiesFromBrowser" type="checkbox">
-          Let yt-dlp use your Chrome sign-in (for age-restricted or members-only videos)
+          Deixar o yt-dlp usar seu login do Chrome (para vídeos com restrição de idade ou só para membros)
         </label>
       </div>
       <p class="hint">
-        Setup: install yt-dlp (and ffmpeg for 1080p and above). Then, from the folder that
-        contains the <code>companion</code> folder (the extension folder, or the unzipped
-        Enhanced Downloader download), run
-        <code id="install-cmd">bash companion/install.sh EXTENSION_ID</code> on macOS/Linux, or on Windows
-        <code id="install-cmd-win">powershell -ExecutionPolicy Bypass -File companion\install.ps1 EXTENSION_ID</code>.
+        Instalação: instale o yt-dlp (e o ffmpeg para 1080p ou mais). Depois, na pasta que contém
+        a pasta <code>companion</code> (a pasta da extensão ou o download descompactado do
+        Enhanced Downloader), rode:
       </p>
+      <div class="cmd">
+        <span class="cmd-os">macOS / Linux</span>
+        <code id="install-cmd">bash companion/install.sh EXTENSION_ID</code>
+      </div>
+      <div class="cmd">
+        <span class="cmd-os">Windows</span>
+        <code id="install-cmd-win">powershell -ExecutionPolicy Bypass -File companion\install.ps1 EXTENSION_ID</code>
+      </div>
       <div class="actions">
-        <button type="button" id="btn-test-companion" class="btn">Test connection</button>
-        <span id="companion-status" class="save-status"></span>
+        <button type="button" id="btn-test-companion" class="btn btn-secondary">Testar conexão</button>
+        <span id="companion-status" class="save-status" role="status"></span>
       </div>
     </section>
 
-    <div class="actions">
-      <button type="button" id="btn-save" class="btn btn-primary">Save</button>
-      <span id="save-status" class="save-status"></span>
+    <div class="actions save-row">
+      <button type="button" id="btn-save" class="btn btn-primary">Salvar</button>
+      <span id="save-status" class="save-status" role="status"></span>
     </div>
 
     <footer class="options-footer">
-      <div class="footer-brand-row">
-        <span class="brand-name">Inventing Fire with AI</span>
-        <span class="brand-divider">&middot;</span>
-        <span>by Rich Crane</span>
-        <span class="brand-divider">&middot;</span>
+      <div class="footer-row">
+        <a class="footer-site" href="https://gabrielmaia.dev" target="_blank" rel="noopener">gabrielmaia.dev</a>
         <span id="version"></span>
       </div>
-      <div class="footer-links">
-        <a href="https://www.inventingfirewith.ai" target="_blank" rel="noopener">Website</a>
-        <a href="https://www.youtube.com/@InventingFirewithAI" target="_blank" rel="noopener">YouTube</a>
-        <a href="https://podcasts.apple.com/us/podcast/inventing-fire-with-ai/id1814411467" target="_blank" rel="noopener">Apple Podcasts</a>
-        <a href="https://github.com/chiefinnovator" target="_blank" rel="noopener">GitHub</a>
-      </div>
+      <p class="footer-credit">
+        Baseado no <a href="https://github.com/ChiefInnovator/videodownloader" target="_blank" rel="noopener">Video Downloader</a> de Rich Crane
+      </p>
     </footer>
   </div>
 
-  <script src="options.js"></script>
+  <script src="options.js" type="module"></script>
 </body>
 </html>
